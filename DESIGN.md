@@ -135,24 +135,26 @@ Twin-column zig-zag (~14 × 14 floor, ~20 m tall): two towers that weave in dept
 Expansive multi-lane maze (~20 × 20 floor, ~23 m tall): three interwoven lanes with side routes, dead ends and two climbable nooks leading to buttons, 4 buttons, 3 saw blades, and lava (0.75 m/s). Tests all skills.
 
 **Level 4 - Rising Threat:**
-Rising lane maze (~16 × 16 floor, ~21 m tall): ice patches, a bounce wall, and two cannons that fire knock-back balls, 4 buttons, 3 saw blades, and lava (0.85 m/s). Introduces bounce walls, ice floors, and cannons.
+Switchback ladder (~14 × 14 floor, ~20 m tall): two columns weave upward with ice patches, two cannons, and a bounce wall, 4 buttons, 2 saw blades, and lava (0.85 m/s). Introduces bounce walls, ice floors, and cannons.
 
 **Level 5 - Escalation:**
-Wider three-lane maze (~18 × 18 floor, ~26 m tall): more ice, two bounce walls, three cannons, 5 buttons, 4 saw blades, and lava (0.95 m/s). More of everything, spread further.
+Open grid weave (~20 × 20 floor, ~23 m tall): a checkerboard of platforms forming a wide 3D maze with the most route choices, ice, two bounce walls, three cannons, 5 buttons, 3 saw blades, and lava (0.95 m/s).
 
 **Level 6 - Endgame:**
-Expansive four-lane maze (~22 × 22 floor, ~28 m tall): lots of ice, three bounce walls, four cannons, 6 buttons, 5 saw blades, and lava (1.1 m/s). The hardest chamber.
+Spiral tower (~16 × 16 floor, ~31 m tall): a tall rotational climb around a central axis with ice, two bounce walls, four cannons, 6 buttons, 2 saw blades, and lava (1.1 m/s). The hardest chamber.
 
 ---
 
 ## New Hazards & Mechanics
 
-- **Cannons** — turrets on platforms that fire balls which knock the player away on contact.
+- **Cannons** — turrets on platforms that fire balls which knock the player away on contact;
+  the balls are stopped by platforms and walls.
 - **Bounce walls** — bright magenta walls that reflect the player and launch them upward on impact.
 - **Ice floors** — pale blue platforms with almost no friction, so the player slides and keeps momentum.
 - **Dash** — Shift thrusts the player in the direction the camera is facing (never straight down).
 
 Double jump (Space in mid-air) and wall climbing are available in every chamber.
+Climbable walls are planted beside platforms (never intersecting them).
 A debug menu (Y) allows skipping chambers (P); K toggles the on-screen help.
 
 All chambers use the same platform/jump scale, so every platform is reachable with a
