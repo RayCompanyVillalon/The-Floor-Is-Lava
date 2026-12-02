@@ -149,12 +149,14 @@ Spiral tower (~16 × 16 floor, ~31 m tall): a tall rotational climb around a cen
 
 - **Cannons** — turrets on platforms that fire balls which knock the player away on contact;
   the balls are stopped by platforms and walls.
-- **Bounce walls** — bright magenta walls that reflect the player and launch them upward on impact.
+- **Bounce pads** — glowing teal pads, tilted at 90° and placed at intervals, that launch the
+  player at 2× power along the pad's facing direction.
 - **Ice floors** — pale blue platforms with almost no friction, so the player slides and keeps momentum.
 - **Dash** — Shift thrusts the player in the direction the camera is facing (never straight down).
 
 Double jump (Space in mid-air) and wall climbing are available in every chamber.
-Climbable walls are planted beside platforms (never intersecting them).
+Climbable walls are planted beside platforms (never intersecting them); the grip releases near
+the top edge so the player can climb over instead of being held in place.
 A debug menu (Y) allows skipping chambers (P); K toggles the on-screen help.
 
 All chambers use the same platform/jump scale, so every platform is reachable with a

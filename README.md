@@ -65,7 +65,7 @@ chamber and you can zoom with the mouse wheel.
 | 3 | Expansive multi-lane maze — three interwoven lanes, side routes, two climb nooks | 4 | 3 | ~23 m |
 | 4 | Switchback ladder — two columns to weave up, ice, cannons | 4 | 2 | ~20 m |
 | 5 | Open grid weave — checkerboard maze in 3D, widest routes | 5 | 3 | ~23 m |
-| 6 | Spiral tower — tall rotational climb, cannons and bounce walls | 6 | 2 | ~31 m |
+| 6 | Spiral tower — tall rotational climb, cannons and bounce pads | 6 | 2 | ~31 m |
 
 ## Hazards
 
@@ -73,11 +73,13 @@ chamber and you can zoom with the mouse wheel.
 - **Cannons** — turrets mounted on platforms that fire orange balls at you. A hit
   **knocks you flying** (it doesn't kill directly, but it can launch you into lava or a saw).
   Balls are **stopped by platforms and walls** rather than passing through them.
-- **Bounce walls** — bright magenta; hit one and you're launched with a big upward pop.
+- **Bounce pads** — glowing teal pads, tilted at 90° and placed at intervals. Hit one
+  and you're **launched at 2× power** along the pad's facing direction.
 - **Ice floors** — pale blue platforms with almost no grip; you'll slide and keep rolling.
 
 **Wall climbing** is a real route now — some platforms and buttons are best reached by
-grabbing a wall and climbing it (or serve as a shortcut that skips tiers).
+grabbing a wall and climbing it (or serve as a shortcut that skips tiers). Near the top
+edge the grip **releases** so you can climb over the lip instead of getting stuck.
 
 **Movement feel:** the ball rolls with **momentum** — it accelerates as you push and
 coasts to a stop when you let go, so you can build up speed and carry it between

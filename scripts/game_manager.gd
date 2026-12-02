@@ -47,6 +47,8 @@ var on_ice: bool = false
 var dash_cooldown: float = 0.0
 var show_help: bool = true
 var debug_open: bool = false
+var current_wall: Node3D = null
+var current_wall_top: float = 0.0
 
 # movement tuning
 const SPEED: float = 8.0             # target rolling speed
@@ -57,7 +59,7 @@ const GROUND_FRICTION: float = 10.0  # how fast you coast to a stop (low = slipp
 const AIR_FRICTION: float = 1.5
 const ICE_ACCEL: float = 8.0         # very little grip on ice
 const ICE_FRICTION: float = 1.2      # almost no friction on ice
-const BOUNCE_POP: float = 9.0        # upward kick when you hit a bounce wall
+const BOUNCE_PAD_SPEED: float = 18.0  # launch speed off a bounce pad (2x the old bounce)
 const DASH_SPEED: float = 17.0       # Shift dash burst speed (camera-relative)
 const DASH_COOLDOWN: float = 0.7
 const GRAVITY: float = 18.0
@@ -295,6 +297,10 @@ func _press_jump_for_frames(n: int):
 	Input.action_release("jump")
 
 func _run_selftest():
+	# keep hazards from interfering with the checks
+	lava_started = false
+	for c in cannons:
+		c.set_meta("interval", 99999.0)
 	# move to a clear column of the chamber (no platform overhead) for the jump tests
 	player.position = Vector3(4, 1.0, 4)
 	player.velocity = Vector3.ZERO
@@ -365,20 +371,38 @@ func _run_selftest():
 			peak_balls = max(peak_balls, projectiles.size())
 		print("[test] cannons=%d -> peak balls in flight=%d (expect > 0)" % [cannons.size(), peak_balls])
 
-	# ---- bounce wall test (if the level has one) ----
-	var bw: Node = null
+	# ---- climb grip test: grip along the body, released near the top ----
+	var cw: Node = null
 	for c in get_children():
-		if c is StaticBody3D and c.has_meta("bouncy"):
-			bw = c
+		if c is StaticBody3D and c.has_meta("climbable"):
+			cw = c
 			break
-	if bw:
-		player.position = bw.position + Vector3(0, 0, 3.0)
-		player.velocity = Vector3(0, 2.0, -10.0)
-		var peak: float = -999.0
+	if cw:
+		var half: float = cw.get_meta("half_height", 2.0)
+		# call the grip check directly at two heights
+		player.position = cw.position + Vector3(0.9, half - 0.6, 0)   # mid-wall
+		update_climb_target()
+		var grip_low: bool = current_wall != null
+		player.position = cw.position + Vector3(0.9, half + 0.1, 0)   # above the top edge
+		update_climb_target()
+		var grip_high: bool = current_wall != null
+		print("[test] climb grip mid-wall=%s above-top=%s (expect true/false)" % [grip_low, grip_high])
+
+	# ---- bounce pad test (if the level has one) ----
+	var bp: Node = null
+	for c in get_children():
+		if c is StaticBody3D and c.has_meta("bounce_pad"):
+			bp = c
+			break
+	if bp:
+		var pn: Vector3 = bp.get_meta("normal", Vector3.UP)
+		player.position = bp.position - pn * 3.0
+		player.velocity = pn * 8.0
+		var peak: float = 0.0
 		for i in range(30):
 			await get_tree().physics_frame
-			peak = max(peak, player.velocity.y)
-		print("[test] bounce wall -> peak vy = %.2f (expect > 5)" % peak)
+			peak = max(peak, player.velocity.dot(pn))
+		print("[test] bounce pad -> peak speed along normal = %.2f (expect ~18)" % peak)
 
 	# ---- ice floor test (if the level has one) ----
 	var ice: Node = null
@@ -424,13 +448,16 @@ func update_game(delta: float):
 		player.velocity.y -= GRAVITY * delta
 
 	# ---- climbing
-	climbing = false
-	if not on_floor and is_near_climbable():
-		climbing = true
+	update_climb_target()
+	climbing = (not on_floor) and current_wall != null
 
 	if climbing:
 		var climb_axis := Input.get_axis("move_back", "move_forward")  # forward = up
-		player.velocity = Vector3(dir.x * 2.0, climb_axis * CLIMB_SPEED, dir.z * 2.0)
+		if (current_wall_top - player.position.y) < 1.2 and climb_axis > 0.0:
+			# near the top edge and pushing up -> vault over the lip onto the ledge
+			player.velocity = Vector3(dir.x * SPEED * 0.8, 6.5, dir.z * SPEED * 0.8)
+		else:
+			player.velocity = Vector3(dir.x * 4.0, climb_axis * CLIMB_SPEED, dir.z * 4.0)
 		stamina -= CLIMB_DRAIN * delta
 		if stamina <= 0.0:
 			stamina = 0.0
@@ -491,9 +518,9 @@ func update_game(delta: float):
 			continue
 		if obj.has_meta("ice") and nrm.y > 0.5:
 			on_ice = true
-		if obj.has_meta("bouncy"):
-			player.velocity = player.velocity.bounce(nrm)
-			player.velocity.y = max(player.velocity.y, BOUNCE_POP)
+		if obj.has_meta("bounce_pad"):
+			var pn: Vector3 = obj.get_meta("normal", Vector3.UP)
+			player.velocity = pn.normalized() * BOUNCE_PAD_SPEED
 
 	# ---- cannons fire balls at the player; balls knock you away
 	for c in cannons:
@@ -584,16 +611,21 @@ func update_game(delta: float):
 		if player.position.distance_to(exit_node.position) < 2.0:
 			complete_level()
 
-func is_near_climbable() -> bool:
+func update_climb_target():
+	current_wall = null
 	for child in get_children():
 		if child is StaticBody3D and child.get_meta("climbable", false):
 			var dx: float = abs(player.position.x - child.position.x)
 			var dz: float = abs(player.position.z - child.position.z)
-			var dy: float = abs(player.position.y - child.position.y)
 			var half_h: float = child.get_meta("half_height", 2.0)
-			if dx < 1.1 and dz < 1.1 and dy < half_h + 0.6:
-				return true
-	return false
+			var top: float = child.position.y + half_h
+			var bottom: float = child.position.y - half_h
+			# grip along the wall body, but release near the top (so you can climb over)
+			# and near the bottom; the "short edges" have no grip
+			if dx < 1.1 and dz < 1.1 and player.position.y < top - 0.25 and player.position.y > bottom - 0.8:
+				current_wall = child
+				current_wall_top = top
+				return
 
 func move_saw(saw: Node3D, delta: float):
 	var t: float = saw.get_meta("timer", 0.0) + delta * saw.get_meta("speed", 1.0)
@@ -746,7 +778,7 @@ func add_platform(name: String, pos: Vector3, size: Vector3, kind: String = "nor
 	_add_mesh(b, bm, col)
 	add_child(b)
 
-func add_bounce_wall(name: String, pos: Vector3, size: Vector3):
+func add_bounce_pad(name: String, pos: Vector3, normal: Vector3, size: Vector3):
 	var b := StaticBody3D.new()
 	b.name = name
 	b.position = pos
@@ -757,8 +789,9 @@ func add_bounce_wall(name: String, pos: Vector3, size: Vector3):
 	b.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = size
-	_add_mesh(b, bm, Color(0.85, 0.25, 0.95), true)
-	b.set_meta("bouncy", true)
+	_add_mesh(b, bm, Color(0.2, 0.95, 0.85), true)
+	b.set_meta("bounce_pad", true)
+	b.set_meta("normal", normal.normalized())
 	add_child(b)
 
 func add_cannon(name: String, pos: Vector3, interval: float, speed: float):
@@ -1134,6 +1167,7 @@ func build_level_3():
 	add_camera(Vector3(0, 14, 22), Vector3(0, 12, 0))
 
 
+
 func build_level_4():
 	buttons_needed = 4
 	spawn_point = Vector3(0, 1.0, 0)
@@ -1172,8 +1206,10 @@ func build_level_4():
 	add_wall("Wall1", Vector3(-6.3, 9.1, 3), Vector3(2.6, 4.6, 0.4))
 	add_wall("Wall2", Vector3(6.3, 15.7, 3), Vector3(2.6, 4.6, 0.4))
 
-	# --- bounce walls ---
-	add_bounce_wall("Bounce1", Vector3(0.0, 3.6, 0), Vector3(5.0, 4.5, 0.6))
+	# --- bounce pads (2x launch) ---
+	add_bounce_pad("Pad1", Vector3(4.0, 3.2, 0.0), Vector3(0, 1, 0), Vector3(2.6, 0.4, 2.6))
+	add_bounce_pad("Pad2", Vector3(0.0, 6.6, 4.0), Vector3(0, 0, 1), Vector3(2.6, 2.6, 0.4))
+	add_bounce_pad("Pad3", Vector3(-4.0, 10.0, 0.0), Vector3(0, 1, 0), Vector3(2.6, 0.4, 2.6))
 
 	# --- cannons ---
 	add_cannon("Cannon1", Vector3(-3, 5.1, -3), 3.6, 11.0)
@@ -1261,9 +1297,10 @@ func build_level_5():
 	add_wall("Wall2", Vector3(3.2, 13.5, -6), Vector3(2.6, 4.6, 0.4))
 	add_wall("Wall3", Vector3(-6, 17.9, -4.0), Vector3(2.6, 4.6, 0.4))
 
-	# --- bounce walls ---
-	add_bounce_wall("Bounce1", Vector3(16.000000000000004, 4.6, 0), Vector3(6.0, 4.5, 0.6))
-	add_bounce_wall("Bounce2", Vector3(10.0, 11.0, 0), Vector3(5.0, 4.5, 0.6))
+	# --- bounce pads (2x launch) ---
+	add_bounce_pad("Pad1", Vector3(3.0, 3.2, 3.0), Vector3(0, 1, 0), Vector3(2.8, 0.4, 2.8))
+	add_bounce_pad("Pad2", Vector3(-3.0, 6.6, 0.0), Vector3(1, 0, 0), Vector3(0.4, 2.8, 2.8))
+	add_bounce_pad("Pad3", Vector3(3.2, 9.0, 6.0), Vector3(0, 1, 0), Vector3(2.8, 0.4, 2.8))
 
 	# --- cannons ---
 	add_cannon("Cannon1", Vector3(-6, 2.9, -6), 3.3, 12.0)
@@ -1324,9 +1361,10 @@ func build_level_6():
 	add_wall("Wall2", Vector3(-5.86, 17.9, -1.73), Vector3(2.6, 4.6, 0.4))
 	add_wall("Wall3", Vector3(-1.12, 26.7, -0.58), Vector3(2.6, 4.6, 0.4))
 
-	# --- bounce walls ---
-	add_bounce_wall("Bounce1", Vector3(-2.0, 11.3, 6.71), Vector3(3.6, 3.6, 0.6))
-	add_bounce_wall("Bounce2", Vector3(1.72, 22.3, -6.79), Vector3(3.6, 3.6, 0.6))
+	# --- bounce pads (2x launch) ---
+	add_bounce_pad("Pad1", Vector3(-2.0, 10.4, 6.71), Vector3(0, 1, 0), Vector3(2.6, 0.4, 2.6))
+	add_bounce_pad("Pad2", Vector3(-0.4600000000000004, 17.0, -3.83), Vector3(1, 0, 0), Vector3(0.4, 2.6, 2.6))
+	add_bounce_pad("Pad3", Vector3(5.34, 23.6, -4.53), Vector3(0, 1, 0), Vector3(2.6, 0.4, 2.6))
 
 	# --- cannons ---
 	add_cannon("Cannon1", Vector3(5.7, 5.1, 4.07), 3.0, 13.0)
