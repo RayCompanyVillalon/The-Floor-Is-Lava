@@ -59,6 +59,16 @@ chamber and you can zoom with the mouse wheel.
 | 1 | Tight switchback — twin columns + a climb perch | 3 | — | ~13 m |
 | 2 | Twin-column zig-zag — weave between towers, alcove + climb nook | 3 | 2 | ~20 m |
 | 3 | Expansive multi-lane maze — three interwoven lanes, side routes, two climb nooks | 4 | 3 | ~23 m |
+| 4 | Rising lane maze — ice patches, a bounce wall, two chasers | 4 | 3 | ~21 m |
+| 5 | Wider three-lane maze — more ice, two bounce walls, three chasers | 5 | 4 | ~26 m |
+| 6 | Expansive four-lane maze — lots of ice, three bounce walls, five chasers | 6 | 5 | ~28 m |
+
+## Hazards
+
+- **Saw blades** — patrol back and forth across the platform gaps.
+- **Evil spheres** — red orbs that slowly rise and home in on you. Keep moving up.
+- **Bounce walls** — bright magenta; hit one and you're launched with a big upward pop.
+- **Ice floors** — pale blue platforms with almost no grip; you'll slide and keep rolling.
 
 **Wall climbing** is a real route now — some platforms and buttons are best reached by
 grabbing a wall and climbing it (or serve as a shortcut that skips tiers).

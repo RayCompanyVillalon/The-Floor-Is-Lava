@@ -15,7 +15,7 @@ enum GameState { PLAYING, LEVEL_COMPLETE, GAME_OVER }
 
 var current_state: int = GameState.PLAYING
 var current_level: int = 0
-var total_levels: int = 3
+var total_levels: int = 6
 var transition_timer: float = 0.0
 var message: String = ""
 
@@ -41,6 +41,8 @@ var level_time: float = 0.0
 var lava_started: bool = false
 var fall_limit: float = -35.0
 var camera_base_distance: float = 10.0
+var enemies: Array = []
+var on_ice: bool = false
 
 # movement tuning
 const SPEED: float = 8.0             # target rolling speed
@@ -49,6 +51,9 @@ const GROUND_ACCEL: float = 26.0     # how fast you build speed on the ground
 const AIR_ACCEL: float = 11.0        # limited air control
 const GROUND_FRICTION: float = 10.0  # how fast you coast to a stop (low = slippery, rolls on)
 const AIR_FRICTION: float = 1.5
+const ICE_ACCEL: float = 8.0         # very little grip on ice
+const ICE_FRICTION: float = 1.2      # almost no friction on ice
+const BOUNCE_POP: float = 9.0        # upward kick when you hit a bounce wall
 const GRAVITY: float = 18.0
 const JUMP_VELOCITY: float = 11.0         # first jump: higher, snappier arc
 const DOUBLE_JUMP_VELOCITY: float = 10.0  # second, mid-air jump
@@ -91,6 +96,8 @@ func _ready():
 		if a.begins_with("--shot="):
 			start_level = int(a.substr(7))
 			_shot_frames = 0
+		elif a.begins_with("--level="):
+			start_level = int(a.substr(8))
 		elif a == "--shot":
 			_shot_frames = 0
 	current_level = start_level
@@ -259,6 +266,34 @@ func _run_selftest():
 	await get_tree().process_frame
 	print("[test] released -> right_mouse_held=%s" % str(right_mouse_held))
 
+	# ---- bounce wall test (if the level has one) ----
+	var bw: Node = null
+	for c in get_children():
+		if c is StaticBody3D and c.has_meta("bouncy"):
+			bw = c
+			break
+	if bw:
+		player.position = bw.position + Vector3(0, 0, 3.0)
+		player.velocity = Vector3(0, 2.0, -10.0)
+		var peak: float = -999.0
+		for i in range(30):
+			await get_tree().physics_frame
+			peak = max(peak, player.velocity.y)
+		print("[test] bounce wall -> peak vy = %.2f (expect > 5)" % peak)
+
+	# ---- ice floor test (if the level has one) ----
+	var ice: Node = null
+	for c in get_children():
+		if c is StaticBody3D and c.has_meta("ice"):
+			ice = c
+			break
+	if ice:
+		player.position = ice.position + Vector3(0, 2.5, 0)
+		player.velocity = Vector3.ZERO
+		for i in range(30):
+			await get_tree().physics_frame
+		print("[test] ice floor -> on_ice=%s (expect true)" % str(on_ice))
+
 	get_tree().quit()
 
 func update_game(delta: float):
@@ -305,12 +340,15 @@ func update_game(delta: float):
 	else:
 		# ---- momentum rolling: accelerate toward input, otherwise coast to a stop
 		var accel: float = GROUND_ACCEL if on_floor else AIR_ACCEL
+		var friction: float = GROUND_FRICTION if on_floor else AIR_FRICTION
+		if on_floor and on_ice:
+			accel = ICE_ACCEL
+			friction = ICE_FRICTION
 		var hv := Vector2(player.velocity.x, player.velocity.z)
 		if dir.length() > 0.0:
 			hv = hv.move_toward(Vector2(dir.x, dir.z) * SPEED, accel * delta)
 		else:
-			var drag: float = GROUND_FRICTION if on_floor else AIR_FRICTION
-			hv = hv.move_toward(Vector2.ZERO, drag * delta)
+			hv = hv.move_toward(Vector2.ZERO, friction * delta)
 		hv = hv.limit_length(SPEED_MAX)
 		player.velocity.x = hv.x
 		player.velocity.z = hv.y
@@ -330,6 +368,33 @@ func update_game(delta: float):
 
 	# ---- move
 	player.move_and_slide()
+
+	# ---- surface interactions: ice floors and bounce walls
+	on_ice = false
+	for i in range(player.get_slide_collision_count()):
+		var col := player.get_slide_collision(i)
+		var obj := col.get_collider()
+		var nrm := col.get_normal()
+		if obj == null:
+			continue
+		if obj.has_meta("ice") and nrm.y > 0.5:
+			on_ice = true
+		if obj.has_meta("bouncy"):
+			player.velocity = player.velocity.bounce(nrm)
+			player.velocity.y = max(player.velocity.y, BOUNCE_POP)
+
+	# ---- enemies: creep upward and home in on the player
+	for e in enemies:
+		var chase: float = e.get_meta("chase", 3.0)
+		var rise: float = e.get_meta("rise", 1.5)
+		var to_p: Vector3 = player.position - e.position
+		var flat := Vector3(to_p.x, 0.0, to_p.z)
+		if flat.length() > 0.1:
+			flat = flat.normalized()
+		e.position += Vector3(flat.x * chase, rise, flat.z * chase) * delta
+		if e.position.distance_to(player.position) < 1.3:
+			kill_player("An evil sphere caught you!")
+			return
 
 	# ---- roll the sphere a little for feel
 	if player_mesh:
@@ -503,7 +568,7 @@ func _add_mesh(parent: Node3D, mesh: Mesh, color: Color, glow: bool = false):
 	mi.material_override = _mat(color, glow)
 	parent.add_child(mi)
 
-func add_platform(name: String, pos: Vector3, size: Vector3, color: Color = Color(0.35, 0.4, 0.5)):
+func add_platform(name: String, pos: Vector3, size: Vector3, kind: String = "normal"):
 	var b := StaticBody3D.new()
 	b.name = name
 	b.position = pos
@@ -514,8 +579,46 @@ func add_platform(name: String, pos: Vector3, size: Vector3, color: Color = Colo
 	b.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = size
-	_add_mesh(b, bm, color)
+	var col := Color(0.35, 0.4, 0.5)
+	if kind == "ice":
+		col = Color(0.62, 0.86, 1.0)
+		b.set_meta("ice", true)
+	_add_mesh(b, bm, col)
 	add_child(b)
+
+func add_bounce_wall(name: String, pos: Vector3, size: Vector3):
+	var b := StaticBody3D.new()
+	b.name = name
+	b.position = pos
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	b.add_child(cs)
+	var bm := BoxMesh.new()
+	bm.size = size
+	_add_mesh(b, bm, Color(0.85, 0.25, 0.95), true)
+	b.set_meta("bouncy", true)
+	add_child(b)
+
+func add_enemy(name: String, pos: Vector3, chase: float, rise: float):
+	var a := Area3D.new()
+	a.name = name
+	a.position = pos
+	var cs := CollisionShape3D.new()
+	var sp := SphereShape3D.new()
+	sp.radius = 0.6
+	cs.shape = sp
+	a.add_child(cs)
+	var sm := SphereMesh.new()
+	sm.radius = 0.6
+	sm.height = 1.2
+	_add_mesh(a, sm, Color(1.0, 0.15, 0.15), true)
+	a.set_meta("is_enemy", true)
+	a.set_meta("chase", chase)
+	a.set_meta("rise", rise)
+	add_child(a)
+	enemies.append(a)
 
 func add_wall(name: String, pos: Vector3, size: Vector3):
 	var b := StaticBody3D.new()
@@ -648,6 +751,8 @@ func clear_level():
 	camera = null
 	saws = []
 	buttons = []
+	enemies = []
+	on_ice = false
 	dead = false
 	climbing = false
 	stamina = stamina_max
@@ -675,6 +780,9 @@ func load_level(num: int):
 		0: build_level_1()
 		1: build_level_2()
 		2: build_level_3()
+		3: build_level_4()
+		4: build_level_5()
+		5: build_level_6()
 		_: build_level_1()
 	current_state = GameState.PLAYING
 
@@ -831,3 +939,268 @@ func build_level_3():
 	add_player(spawn_point)
 	add_lava(-8.0, 0.75)
 	add_camera(Vector3(0, 14, 22), Vector3(0, 12, 0))
+func build_level_4():
+	buttons_needed = 4
+	spawn_point = Vector3(0, 1.0, 0)
+	fall_limit = -18.0
+	camera_base_distance = 26.0
+	camera_distance = camera_base_distance
+	camera_pitch = 0.45
+
+	# --- LEVEL 4: rising lane maze, ice patches, a bounce wall, two chasers ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(16, 0.4, 16))
+	add_platform("L0_0", Vector3(-5, 2.2, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_0", Vector3(0, 2.2, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_0", Vector3(5, 2.2, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_1", Vector3(-5, 4.4, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_1", Vector3(0, 4.4, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_1", Vector3(5, 4.4, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_2", Vector3(-5, 6.6, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_2", Vector3(0, 6.6, -4), Vector3(3.2, 0.4, 3.2), "ice")
+	add_platform("L2_2", Vector3(5, 6.6, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_3", Vector3(-5, 8.8, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_3", Vector3(0, 8.8, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_3", Vector3(5, 8.8, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_4", Vector3(-5, 11.0, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_4", Vector3(0, 11.0, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_4", Vector3(5, 11.0, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_5", Vector3(-5, 13.2, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_5", Vector3(0, 13.2, 0), Vector3(3.2, 0.4, 3.2), "ice")
+	add_platform("L2_5", Vector3(5, 13.2, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_6", Vector3(-5, 15.4, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_6", Vector3(0, 15.4, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_6", Vector3(5, 15.4, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_7", Vector3(-5, 17.6, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_7", Vector3(0, 17.6, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_7", Vector3(5, 17.6, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("Top", Vector3(0, 19.8, 0), Vector3(5.0, 0.4, 5.0))
+	add_platform("SideL1", Vector3(-10, 4.4, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR1", Vector3(10, 4.4, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideL3", Vector3(-10, 8.8, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR3", Vector3(10, 8.8, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideL5", Vector3(-10, 13.2, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR5", Vector3(10, 13.2, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideL7", Vector3(-10, 17.6, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR7", Vector3(10, 17.6, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("Nook0", Vector3(-5, 11.2, 6.6), Vector3(2.6, 0.4, 2.6))
+	add_platform("Nook1", Vector3(0, 20.0, -6.6), Vector3(2.6, 0.4, 2.6))
+
+	# --- climbable walls ---
+	add_wall("Wall1", Vector3(-5, 8.9, 5.8), Vector3(2.6, 4.6, 0.4))
+	add_wall("Wall2", Vector3(0, 17.7, -5.8), Vector3(2.6, 4.6, 0.4))
+
+	# --- bounce walls (hit them to launch) ---
+	add_bounce_wall("Bounce1", Vector3(0, 3.5, 2.0), Vector3(4.0, 5.0, 0.6))
+
+	# --- evil spheres (rise up and chase you) ---
+	add_enemy("Enemy1", Vector3(-4, -3, 0), 2.6, 0.9)
+	add_enemy("Enemy2", Vector3(4, -3, 0), 2.6, 0.9)
+
+	# --- saw blades ---
+	add_saw("Saw1", Vector3(0, 4.0, 2.0), 0.7, "x", 2.6, 1.8)
+	add_saw("Saw2", Vector3(-5, 9.0, 2.0), 0.7, "x", 2.6, 2.0)
+	add_saw("Saw3", Vector3(5, 14.0, 2.0), 0.7, "x", 2.6, 2.2)
+
+	# --- buttons + exit ---
+	add_button("Button_SideL1", Vector3(-10, 4.7, 0))
+	add_button("Button_SideR1", Vector3(10, 4.7, 0))
+	add_button("Button_SideL3", Vector3(-10, 9.1, 0))
+	add_button("Button_SideR3", Vector3(10, 9.1, 0))
+	add_exit("Exit", Vector3(0, 21.2, 0))
+
+	add_player(spawn_point)
+	add_lava(-8.0, 0.85)
+	add_camera(Vector3(0, 13, 20), Vector3(0, 11, 0))
+
+func build_level_5():
+	buttons_needed = 5
+	spawn_point = Vector3(0, 1.0, 0)
+	fall_limit = -19.0
+	camera_base_distance = 30.0
+	camera_distance = camera_base_distance
+	camera_pitch = 0.45
+
+	# --- LEVEL 5: wider three-lane maze, more ice, two bounce walls, three chasers ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(18, 0.4, 18))
+	add_platform("L0_0", Vector3(-6, 2.2, -4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L1_0", Vector3(0, 2.2, 4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L2_0", Vector3(6, 2.2, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L0_1", Vector3(-6, 4.4, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L1_1", Vector3(0, 4.4, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L2_1", Vector3(6, 4.4, 4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L0_2", Vector3(-6, 6.6, 4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L1_2", Vector3(0, 6.6, -4), Vector3(3.3, 0.4, 3.3), "ice")
+	add_platform("L2_2", Vector3(6, 6.6, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L0_3", Vector3(-6, 8.8, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L1_3", Vector3(0, 8.8, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L2_3", Vector3(6, 8.8, -4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L0_4", Vector3(-6, 11.0, -4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L1_4", Vector3(0, 11.0, 4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L2_4", Vector3(6, 11.0, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L0_5", Vector3(-6, 13.2, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L1_5", Vector3(0, 13.2, 0), Vector3(3.3, 0.4, 3.3), "ice")
+	add_platform("L2_5", Vector3(6, 13.2, 4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L0_6", Vector3(-6, 15.4, 4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L1_6", Vector3(0, 15.4, -4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L2_6", Vector3(6, 15.4, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L0_7", Vector3(-6, 17.6, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L1_7", Vector3(0, 17.6, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L2_7", Vector3(6, 17.6, -4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L0_8", Vector3(-6, 19.8, -4), Vector3(3.3, 0.4, 3.3))
+	add_platform("L1_8", Vector3(0, 19.8, 4), Vector3(3.3, 0.4, 3.3), "ice")
+	add_platform("L2_8", Vector3(6, 19.8, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L0_9", Vector3(-6, 22.0, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L1_9", Vector3(0, 22.0, 0), Vector3(3.3, 0.4, 3.3))
+	add_platform("L2_9", Vector3(6, 22.0, 4), Vector3(3.3, 0.4, 3.3))
+	add_platform("Top", Vector3(0, 24.2, 0), Vector3(5.0, 0.4, 5.0))
+	add_platform("SideL1", Vector3(-11, 4.4, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR1", Vector3(11, 4.4, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideL3", Vector3(-11, 8.8, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR3", Vector3(11, 8.8, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideL5", Vector3(-11, 13.2, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR5", Vector3(11, 13.2, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideL7", Vector3(-11, 17.6, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR7", Vector3(11, 17.6, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideL9", Vector3(-11, 22.0, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR9", Vector3(11, 22.0, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("Nook0", Vector3(-6, 11.2, 6.6), Vector3(2.6, 0.4, 2.6))
+	add_platform("Nook1", Vector3(0, 17.8, -2.6), Vector3(2.6, 0.4, 2.6))
+	add_platform("Nook2", Vector3(6, 24.4, 2.6), Vector3(2.6, 0.4, 2.6))
+
+	# --- climbable walls ---
+	add_wall("Wall1", Vector3(-6, 8.9, 5.8), Vector3(2.6, 4.6, 0.4))
+	add_wall("Wall2", Vector3(0, 15.5, -1.8), Vector3(2.6, 4.6, 0.4))
+	add_wall("Wall3", Vector3(6, 22.1, 1.8), Vector3(2.6, 4.6, 0.4))
+
+	# --- bounce walls (hit them to launch) ---
+	add_bounce_wall("Bounce1", Vector3(0, 4.5, 2.0), Vector3(5.0, 5.5, 0.6))
+	add_bounce_wall("Bounce2", Vector3(-6, 12.0, 2.0), Vector3(4.0, 5.0, 0.6))
+
+	# --- evil spheres (rise up and chase you) ---
+	add_enemy("Enemy1", Vector3(-5, -3, 0), 3.0, 1.1)
+	add_enemy("Enemy2", Vector3(5, -3, 0), 3.0, 1.1)
+	add_enemy("Enemy3", Vector3(0, -3, 3), 3.0, 1.1)
+
+	# --- saw blades ---
+	add_saw("Saw1", Vector3(0, 4.0, 2.0), 0.8, "x", 3.0, 2.0)
+	add_saw("Saw2", Vector3(-6, 10.0, 2.0), 0.8, "x", 3.0, 2.2)
+	add_saw("Saw3", Vector3(6, 15.0, 2.0), 0.8, "x", 3.0, 2.4)
+	add_saw("Saw4", Vector3(0, 20.0, 2.0), 0.8, "x", 3.0, 2.4)
+
+	# --- buttons + exit ---
+	add_button("Button_SideL1", Vector3(-11, 4.7, 0))
+	add_button("Button_SideR1", Vector3(11, 4.7, 0))
+	add_button("Button_SideL3", Vector3(-11, 9.1, 0))
+	add_button("Button_SideR3", Vector3(11, 9.1, 0))
+	add_button("Button_SideL5", Vector3(-11, 13.5, 0))
+	add_exit("Exit", Vector3(0, 25.6, 0))
+
+	add_player(spawn_point)
+	add_lava(-9.0, 0.95)
+	add_camera(Vector3(0, 16, 24), Vector3(0, 13, 0))
+
+func build_level_6():
+	buttons_needed = 6
+	spawn_point = Vector3(0, 1.0, 0)
+	fall_limit = -20.0
+	camera_base_distance = 34.0
+	camera_distance = camera_base_distance
+	camera_pitch = 0.45
+
+	# --- LEVEL 6: expansive four-lane maze, lots of ice, three bounce walls, five chasers ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(22, 0.4, 22))
+	add_platform("L0_0", Vector3(-9, 2.2, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_0", Vector3(-3, 2.2, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_0", Vector3(3, 2.2, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L3_0", Vector3(9, 2.2, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_1", Vector3(-9, 4.4, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_1", Vector3(-3, 4.4, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_1", Vector3(3, 4.4, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L3_1", Vector3(9, 4.4, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_2", Vector3(-9, 6.6, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_2", Vector3(-3, 6.6, -4), Vector3(3.2, 0.4, 3.2), "ice")
+	add_platform("L2_2", Vector3(3, 6.6, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L3_2", Vector3(9, 6.6, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_3", Vector3(-9, 8.8, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_3", Vector3(-3, 8.8, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_3", Vector3(3, 8.8, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L3_3", Vector3(9, 8.8, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_4", Vector3(-9, 11.0, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_4", Vector3(-3, 11.0, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_4", Vector3(3, 11.0, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L3_4", Vector3(9, 11.0, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_5", Vector3(-9, 13.2, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_5", Vector3(-3, 13.2, 0), Vector3(3.2, 0.4, 3.2), "ice")
+	add_platform("L2_5", Vector3(3, 13.2, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L3_5", Vector3(9, 13.2, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_6", Vector3(-9, 15.4, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_6", Vector3(-3, 15.4, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_6", Vector3(3, 15.4, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L3_6", Vector3(9, 15.4, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_7", Vector3(-9, 17.6, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_7", Vector3(-3, 17.6, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_7", Vector3(3, 17.6, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L3_7", Vector3(9, 17.6, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_8", Vector3(-9, 19.8, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_8", Vector3(-3, 19.8, 4), Vector3(3.2, 0.4, 3.2), "ice")
+	add_platform("L2_8", Vector3(3, 19.8, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L3_8", Vector3(9, 19.8, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_9", Vector3(-9, 22.0, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_9", Vector3(-3, 22.0, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_9", Vector3(3, 22.0, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L3_9", Vector3(9, 22.0, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L0_10", Vector3(-9, 24.2, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L1_10", Vector3(-3, 24.2, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("L2_10", Vector3(3, 24.2, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("L3_10", Vector3(9, 24.2, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("Top", Vector3(0, 26.4, 0), Vector3(5.0, 0.4, 5.0))
+	add_platform("SideL1", Vector3(-14, 4.4, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR1", Vector3(14, 4.4, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideL3", Vector3(-14, 8.8, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR3", Vector3(14, 8.8, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideL5", Vector3(-14, 13.2, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR5", Vector3(14, 13.2, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideL7", Vector3(-14, 17.6, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR7", Vector3(14, 17.6, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideL9", Vector3(-14, 22.0, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideR9", Vector3(14, 22.0, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("Nook0", Vector3(-9, 11.2, 6.6), Vector3(2.6, 0.4, 2.6))
+	add_platform("Nook1", Vector3(-3, 17.8, -2.6), Vector3(2.6, 0.4, 2.6))
+	add_platform("Nook2", Vector3(3, 24.4, 2.6), Vector3(2.6, 0.4, 2.6))
+
+	# --- climbable walls ---
+	add_wall("Wall1", Vector3(-9, 8.9, 5.8), Vector3(2.6, 4.6, 0.4))
+	add_wall("Wall2", Vector3(-3, 15.5, -1.8), Vector3(2.6, 4.6, 0.4))
+	add_wall("Wall3", Vector3(3, 22.1, 1.8), Vector3(2.6, 4.6, 0.4))
+
+	# --- bounce walls (hit them to launch) ---
+	add_bounce_wall("Bounce1", Vector3(0, 5.0, 2.0), Vector3(6.0, 6.0, 0.6))
+	add_bounce_wall("Bounce2", Vector3(-9, 12.0, 2.0), Vector3(5.0, 5.5, 0.6))
+	add_bounce_wall("Bounce3", Vector3(9, 18.0, 2.0), Vector3(5.0, 5.5, 0.6))
+
+	# --- evil spheres (rise up and chase you) ---
+	add_enemy("Enemy1", Vector3(-7, -3, 0), 3.2, 1.3)
+	add_enemy("Enemy2", Vector3(7, -3, 0), 3.2, 1.3)
+	add_enemy("Enemy3", Vector3(-3, -3, 5), 3.0, 1.3)
+	add_enemy("Enemy4", Vector3(3, -3, -5), 3.0, 1.3)
+	add_enemy("Enemy5", Vector3(0, -3, 0), 3.4, 1.3)
+
+	# --- saw blades ---
+	add_saw("Saw1", Vector3(0, 4.0, 2.0), 0.8, "x", 3.4, 2.2)
+	add_saw("Saw2", Vector3(-6, 9.0, 2.0), 0.8, "x", 3.4, 2.4)
+	add_saw("Saw3", Vector3(6, 14.0, 2.0), 0.8, "x", 3.4, 2.6)
+	add_saw("Saw4", Vector3(-3, 19.0, 2.0), 0.8, "x", 3.4, 2.6)
+	add_saw("Saw5", Vector3(3, 23.0, 2.0), 0.8, "x", 3.4, 2.8)
+
+	# --- buttons + exit ---
+	add_button("Button_SideL1", Vector3(-14, 4.7, 0))
+	add_button("Button_SideR1", Vector3(14, 4.7, 0))
+	add_button("Button_SideL3", Vector3(-14, 9.1, 0))
+	add_button("Button_SideR3", Vector3(14, 9.1, 0))
+	add_button("Button_SideL5", Vector3(-14, 13.5, 0))
+	add_button("Button_SideR5", Vector3(14, 13.5, 0))
+	add_exit("Exit", Vector3(0, 27.8, 0))
+
+	add_player(spawn_point)
+	add_lava(-10.0, 1.10)
+	add_camera(Vector3(0, 17, 26), Vector3(0, 14, 0))

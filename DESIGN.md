@@ -134,6 +134,25 @@ Twin-column zig-zag (~14 × 14 floor, ~20 m tall): two towers that weave in dept
 **Level 3 - The Challenge:**
 Expansive multi-lane maze (~20 × 20 floor, ~23 m tall): three interwoven lanes with side routes, dead ends and two climbable nooks leading to buttons, 4 buttons, 3 saw blades, and lava (0.75 m/s). Tests all skills.
 
+**Level 4 - Rising Threat:**
+Rising lane maze (~16 × 16 floor, ~21 m tall): ice patches, a bounce wall, and two evil spheres that rise and chase, 4 buttons, 3 saw blades, and lava (0.85 m/s). Introduces the evil spheres, bounce walls, and ice floors.
+
+**Level 5 - Escalation:**
+Wider three-lane maze (~18 × 18 floor, ~26 m tall): more ice, two bounce walls, three evil spheres, 5 buttons, 4 saw blades, and lava (0.95 m/s). More of everything, spread further.
+
+**Level 6 - Endgame:**
+Expansive four-lane maze (~22 × 22 floor, ~28 m tall): lots of ice, three bounce walls, five evil spheres, 6 buttons, 5 saw blades, and lava (1.1 m/s). The hardest chamber.
+
+---
+
+## New Hazards & Mechanics
+
+- **Evil spheres** — red orbs that creep upward and home in on the player; contact is fatal.
+- **Bounce walls** — bright magenta walls that reflect the player and launch them upward on impact.
+- **Ice floors** — pale blue platforms with almost no friction, so the player slides and keeps momentum.
+
+Double jump (Space in mid-air) and wall climbing are available in every chamber.
+
 All chambers use the same platform/jump scale, so every platform is reachable with a
 single jump, while climbing opens extra routes. The camera auto-frames each chamber's
 height and can be zoomed with the mouse wheel.
