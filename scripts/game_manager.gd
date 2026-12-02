@@ -34,6 +34,7 @@ var stamina_max: float = 150.0
 var climbing: bool = false
 var dead: bool = false
 
+var level_name: String = ""
 var buttons_needed: int = 1
 var buttons_pressed: int = 0
 var exit_open: bool = false
@@ -653,8 +654,8 @@ func update_hud():
 	var climb_txt := "CLIMBING" if climbing else "        "
 	var jumps_left: int = max(0, MAX_JUMPS - jumps_used)
 	var dash_txt := "DASH" if dash_cooldown > 0.0 else "    "
-	hud.text = "Level %d/%d    Time %.1fs    Buttons %d/%d    Stamina %3d%%    Jumps %d    %s  %s%s" % [
-		current_level + 1, total_levels, level_time,
+	hud.text = "Chamber %d/%d  %s    Time %.1fs    Buttons %d/%d    Stamina %3d%%    Jumps %d    %s  %s%s" % [
+		current_level + 1, total_levels, level_name, level_time,
 		buttons_pressed, buttons_needed, int(stamina), jumps_left, climb_txt, dash_txt, status
 	]
 	if show_help:
@@ -1017,6 +1018,7 @@ func load_level(num: int):
 
 func build_level_1():
 	buttons_needed = 3
+	level_name = "Switchback"
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -15.0
 	camera_base_distance = 16.0
@@ -1054,6 +1056,7 @@ func build_level_1():
 
 func build_level_2():
 	buttons_needed = 3
+	level_name = "Twin Columns"
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -16.0
 	camera_base_distance = 22.0
@@ -1101,6 +1104,7 @@ func build_level_2():
 
 func build_level_3():
 	buttons_needed = 4
+	level_name = "Crossroads"
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -18.0
 	camera_base_distance = 28.0
@@ -1143,12 +1147,12 @@ func build_level_3():
 	add_platform("SideD", Vector3(11, 19.8, 0), Vector3(3.0, 0.4, 3.0))
 	add_platform("Dead1", Vector3(0, 8.8, 10), Vector3(2.8, 0.4, 2.8))
 	add_platform("Dead2", Vector3(0, 15.4, -10), Vector3(2.8, 0.4, 2.8))
-	add_platform("Nook3a", Vector3(-10, 11.0, 7.0), Vector3(2.6, 0.4, 2.6))
-	add_platform("Nook3b", Vector3(10, 17.6, -7.0), Vector3(2.6, 0.4, 2.6))
+	add_platform("Nook3a", Vector3(-11, 12.8, -5.0), Vector3(2.6, 0.4, 2.6))
+	add_platform("Nook3b", Vector3(11, 17.2, 9.0), Vector3(2.6, 0.4, 2.6))
 
 	# --- climbable walls ---
-	add_wall("Wall1", Vector3(-10, 9.0, 7.0), Vector3(2.6, 4.6, 0.4))
-	add_wall("Wall2", Vector3(10, 15.4, -7.0), Vector3(2.6, 4.6, 0.4))
+	add_wall("Wall1", Vector3(-11, 9.1, -2.0), Vector3(2.6, 4.6, 0.4))
+	add_wall("Wall2", Vector3(11, 13.5, 6.0), Vector3(2.6, 4.6, 0.4))
 
 	# --- saw blades ---
 	add_saw("Saw1", Vector3(0, 5.5, 0), 0.8, "x", 3.0, 2.0)
@@ -1158,8 +1162,8 @@ func build_level_3():
 	# --- buttons + exit ---
 	add_button("Button_SideA", Vector3(-11, 6.9, 0))
 	add_button("Button_SideB", Vector3(11, 11.3, 4))
-	add_button("Button_Nook3a", Vector3(-10, 11.3, 7.0))
-	add_button("Button_Nook3b", Vector3(10, 17.9, -7.0))
+	add_button("Button_Nook3a", Vector3(-11, 13.1, -5.0))
+	add_button("Button_Nook3b", Vector3(11, 17.5, 9.0))
 	add_exit("Exit", Vector3(0, 23.4, 0))
 
 	add_player(spawn_point)
@@ -1168,15 +1172,16 @@ func build_level_3():
 
 
 
-func build_level_4():
+func build_level_6():
 	buttons_needed = 4
+	level_name = "The Ladder"
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -18.0
 	camera_base_distance = 24.0
 	camera_distance = camera_base_distance
 	camera_pitch = 0.45
 
-	# --- LEVEL 4: switchback ladder - two columns, ice, cannons, climb nooks ---
+	# --- LEVEL 6: switchback ladder - two columns, ice, cannons, climb nooks ---
 	add_platform("Ground", Vector3(0, 0, 0), Vector3(14, 0.4, 14))
 	add_platform("A0", Vector3(-3, 2.2, 3), Vector3(3.2, 0.4, 3.2))
 	add_platform("B0", Vector3(3, 2.2, -3), Vector3(3.2, 0.4, 3.2))
@@ -1232,6 +1237,7 @@ func build_level_4():
 
 func build_level_5():
 	buttons_needed = 5
+	level_name = "Grid Maze"
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -19.0
 	camera_base_distance = 30.0
@@ -1324,15 +1330,16 @@ func build_level_5():
 	add_lava(-9.0, 0.95)
 	add_camera(Vector3(0, 14, 22), Vector3(0, 12, 0))
 
-func build_level_6():
+func build_level_4():
 	buttons_needed = 6
+	level_name = "Spiral Tower"
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -20.0
 	camera_base_distance = 32.0
 	camera_distance = camera_base_distance
 	camera_pitch = 0.45
 
-	# --- LEVEL 6: spiral tower - tall rotational climb with cannons and bounce walls ---
+	# --- LEVEL 4: spiral tower - tall rotational climb with cannons and bounce pads ---
 	add_platform("Ground", Vector3(0, 0, 0), Vector3(18, 0.4, 18))
 	add_platform("S0", Vector3(7.0, 2.2, 0.0), Vector3(3.2, 0.4, 3.2))
 	add_platform("S1", Vector3(5.7, 4.4, 4.07), Vector3(3.2, 0.4, 3.2))

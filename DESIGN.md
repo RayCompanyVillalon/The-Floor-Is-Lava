@@ -134,14 +134,14 @@ Twin-column zig-zag (~14 × 14 floor, ~20 m tall): two towers that weave in dept
 **Level 3 - The Challenge:**
 Expansive multi-lane maze (~20 × 20 floor, ~23 m tall): three interwoven lanes with side routes, dead ends and two climbable nooks leading to buttons, 4 buttons, 3 saw blades, and lava (0.75 m/s). Tests all skills.
 
-**Level 4 - Rising Threat:**
-Switchback ladder (~14 × 14 floor, ~20 m tall): two columns weave upward with ice patches, two cannons, and a bounce wall, 4 buttons, 2 saw blades, and lava (0.85 m/s). Introduces bounce walls, ice floors, and cannons.
+**Level 4 - Spiral Tower:**
+Spiral tower (~16 × 16 floor, ~31 m tall): a tall rotational climb around a central axis with ice, three bounce pads, four cannons, 6 buttons, 2 saw blades, and lava (1.1 m/s). Introduces bounce pads, ice floors, and cannons.
 
-**Level 5 - Escalation:**
-Open grid weave (~20 × 20 floor, ~23 m tall): a checkerboard of platforms forming a wide 3D maze with the most route choices, ice, two bounce walls, three cannons, 5 buttons, 3 saw blades, and lava (0.95 m/s).
+**Level 5 - Grid Maze:**
+Open grid weave (~20 × 20 floor, ~23 m tall): a checkerboard of platforms forming a wide 3D maze with the most route choices, ice, three bounce pads, three cannons, 5 buttons, 3 saw blades, and lava (0.95 m/s).
 
-**Level 6 - Endgame:**
-Spiral tower (~16 × 16 floor, ~31 m tall): a tall rotational climb around a central axis with ice, two bounce walls, four cannons, 6 buttons, 2 saw blades, and lava (1.1 m/s). The hardest chamber.
+**Level 6 - The Ladder:**
+Switchback ladder (~14 × 14 floor, ~20 m tall): two columns weave upward with ice patches, three bounce pads, two cannons, 4 buttons, 2 saw blades, and lava (0.85 m/s). The final chamber.
 
 ---
 

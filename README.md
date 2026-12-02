@@ -58,14 +58,14 @@ Each chamber is a **tight, maze-like** arena with its own character, a main rout
 reach each button and you have real room to pick your line. The camera auto-frames each
 chamber and you can zoom with the mouse wheel.
 
-| Chamber | Layout | Buttons | Saw blades | Approx. height |
-|---------|--------|---------|-----------|----------------|
-| 1 | Tight switchback — twin columns + a climb perch | 3 | — | ~13 m |
-| 2 | Twin-column zig-zag — weave between towers, alcove + climb nook | 3 | 2 | ~20 m |
-| 3 | Expansive multi-lane maze — three interwoven lanes, side routes, two climb nooks | 4 | 3 | ~23 m |
-| 4 | Switchback ladder — two columns to weave up, ice, cannons | 4 | 2 | ~20 m |
-| 5 | Open grid weave — checkerboard maze in 3D, widest routes | 5 | 3 | ~23 m |
-| 6 | Spiral tower — tall rotational climb, cannons and bounce pads | 6 | 2 | ~31 m |
+| # | Name | Layout | Buttons | Saw blades | Approx. height |
+|---|------|--------|---------|-----------|----------------|
+| 1 | Switchback | Tight twin-column switchback + a climb perch | 3 | — | ~13 m |
+| 2 | Twin Columns | Zig-zag towers, alcove + climb nook | 3 | 2 | ~20 m |
+| 3 | Crossroads | Multi-lane maze — interwoven lanes, side routes, two climb nooks | 4 | 3 | ~23 m |
+| 4 | Spiral Tower | Tall rotational climb, cannons and bounce pads | 6 | 2 | ~31 m |
+| 5 | Grid Maze | Checkerboard maze in 3D, the widest routes | 5 | 3 | ~23 m |
+| 6 | The Ladder | Switchback ladder — two columns to weave up, ice, cannons | 4 | 2 | ~20 m |
 
 ## Hazards
 
