@@ -780,6 +780,7 @@ func add_platform(name: String, pos: Vector3, size: Vector3, kind: String = "nor
 	add_child(b)
 
 func add_bounce_pad(name: String, pos: Vector3, normal: Vector3, size: Vector3):
+	var n := normal.normalized()
 	var b := StaticBody3D.new()
 	b.name = name
 	b.position = pos
@@ -790,10 +791,44 @@ func add_bounce_pad(name: String, pos: Vector3, normal: Vector3, size: Vector3):
 	b.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = size
-	_add_mesh(b, bm, Color(0.2, 0.95, 0.85), true)
+	_add_mesh(b, bm, Color(0.72, 0.18, 1.0), true)  # vivid violet - distinct from ice/buttons/exit
 	b.set_meta("bounce_pad", true)
-	b.set_meta("normal", normal.normalized())
+	b.set_meta("normal", n)
 	add_child(b)
+
+	# floaty wind effect rising off the pad's face
+	var p := CPUParticles3D.new()
+	p.name = "Wind"
+	p.emitting = true
+	p.amount = 28
+	p.lifetime = 1.1
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	var half := size * 0.42
+	p.emission_box_extents = Vector3(max(half.x, 0.1), max(half.y, 0.1), max(half.z, 0.1))
+	p.direction = n
+	p.spread = 16.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 1.2
+	p.initial_velocity_max = 3.2
+	p.damping_min = 0.4
+	p.damping_max = 1.6
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.6
+	p.color = Color(0.85, 0.55, 1.0, 0.8)
+	var pm := SphereMesh.new()
+	pm.radius = 0.09
+	pm.height = 0.18
+	p.mesh = pm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.emission_enabled = true
+	mat.emission = Color(0.75, 0.35, 1.0)
+	mat.emission_energy_multiplier = 1.6
+	p.material_override = mat
+	p.position = n * (size.dot(n.abs()) * 0.5 + 0.25)
+	b.add_child(p)
 
 func add_cannon(name: String, pos: Vector3, interval: float, speed: float):
 	var n := Node3D.new()
