@@ -58,20 +58,21 @@ Each chamber is a **tight, maze-like** arena with its own character, a main rout
 reach each button and you have real room to pick your line. The camera auto-frames each
 chamber and you can zoom with the mouse wheel.
 
-| # | Name | Layout | Buttons | Saw blades | Approx. height |
-|---|------|--------|---------|-----------|----------------|
-| 1 | Switchback | Tight twin-column switchback + a climb perch | 3 | — | ~13 m |
+| # | Name | Layout | Buttons | Moving platforms | Approx. height |
+|---|------|--------|---------|------------------|----------------|
+| 1 | Switchback | Tight twin-column switchback + a climb perch | 3 | 1 | ~13 m |
 | 2 | Twin Columns | Zig-zag towers, alcove + climb nook | 3 | 2 | ~20 m |
 | 3 | Crossroads | Multi-lane maze — interwoven lanes, side routes, two climb nooks | 4 | 3 | ~23 m |
 | 4 | Spiral Tower | Tall rotational climb, cannons and bounce pads | 6 | 2 | ~31 m |
 | 5 | Grid Maze | Checkerboard maze in 3D, the widest routes | 5 | 3 | ~23 m |
 | 6 | The Ladder | Switchback ladder — two columns to weave up, ice, cannons | 4 | 2 | ~20 m |
 
-## Hazards
+## Hazards & mechanics
 
-- **Saw blades** — patrol back and forth across the platform gaps.
+- **Moving platforms** — amber platforms that slide back and forth (or up and down). Ride
+  them across gaps and up shafts; they carry you as you stand on them.
 - **Cannons** — turrets mounted on platforms that fire orange balls at you. A hit
-  **knocks you flying** (it doesn't kill directly, but it can launch you into lava or a saw).
+  **knocks you flying** (it doesn't kill directly, but it can launch you into lava or off a ledge).
   Balls are **stopped by platforms and walls** rather than passing through them.
 - **Bounce pads** — glowing teal pads, tilted at 90° and placed at intervals. Hit one
   and you're **launched at 2× power** along the pad's facing direction.

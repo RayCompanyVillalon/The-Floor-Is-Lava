@@ -30,7 +30,7 @@ The main gameplay loop follows these steps:
 2. **Analyse the Environment:** The player examines the room to identify platforms, climbing routes, hazards, buttons, and the exit.
 3. **Navigate the Environment:** The player runs, jumps, and climbs through the chamber.
 4. **Manage Stamina:** The player must monitor stamina while climbing. Running and jumping allow the player to navigate without consuming climbing stamina.
-5. **Avoid Hazards:** The player must avoid moving saw blades, dangerous obstacles, and other environmental threats.
+5. **Avoid Hazards:** The player must avoid cannon fire, dangerous obstacles, and other environmental threats.
 6. **Activate Mechanisms:** The player locates and activates buttons or control panels to unlock the exit gate.
 7. **Escape:** The player reaches the exit before the rising lava catches them.
 8. **Progress:** After completing a chamber, the player advances to the next, more challenging chamber.
@@ -83,10 +83,10 @@ Rising lava is the primary environmental threat.
 
 ### 3.4 Environmental Hazards
 
-**Moving Saw Blades**
-- Oscillating obstacles positioned throughout the chamber
-- Kill the player upon contact
-- Require careful timing and movement to avoid
+**Moving Platforms**
+- Amber platforms that slide back and forth (or up and down)
+- Carry the player across gaps and up shafts while they stand on them
+- Add timing and route-planning to traversal
 
 **Platforms and Ledges**
 - Provide surfaces for jumping and climbing
@@ -110,7 +110,7 @@ Each chamber contains:
 - A starting position where the player spawns
 - Multiple platforms and climbable surfaces
 - Vertical routes leading towards the top of the chamber
-- Environmental hazards such as moving saw blades
+- Moving platforms that bridge gaps and shafts
 - At least one interactive button or control panel
 - An exit gate that remains locked until the required mechanism is activated
 - Rising lava that threatens the player from below
@@ -129,19 +129,19 @@ The chambers become progressively more challenging. Difficulty increases through
 Tight switchback (~12 × 12 floor, ~13 m tall): twin columns climbed alternately, side branches and a dead end, 3 buttons (one up a climbable wall on a high perch), and lava (0.42 m/s). Teaches movement, momentum, the double jump, and wall climbing.
 
 **Level 2 - Hazards:**
-Twin-column zig-zag (~14 × 14 floor, ~20 m tall): two towers that weave in depth, bridges, an alcove and a climbable nook, 3 buttons, 2 moving saw blades, and lava (0.63 m/s). Introduces hazards and vertical route choice.
+Twin-column zig-zag (~14 × 14 floor, ~20 m tall): two towers that weave in depth, bridges, an alcove and a climbable nook, 3 buttons, 2 moving platforms, and lava (0.63 m/s). Introduces hazards and vertical route choice.
 
 **Level 3 - The Challenge:**
-Expansive multi-lane maze (~20 × 20 floor, ~23 m tall): three interwoven lanes with side routes, dead ends and two climbable nooks leading to buttons, 4 buttons, 3 saw blades, and lava (0.75 m/s). Tests all skills.
+Expansive multi-lane maze (~20 × 20 floor, ~23 m tall): three interwoven lanes with side routes, dead ends and two climbable nooks leading to buttons, 4 buttons, 3 moving platforms, and lava (0.75 m/s). Tests all skills.
 
 **Level 4 - Spiral Tower:**
-Spiral tower (~16 × 16 floor, ~31 m tall): a tall rotational climb around a central axis with ice, three bounce pads, four cannons, 6 buttons, 2 saw blades, and lava (1.1 m/s). Introduces bounce pads, ice floors, and cannons.
+Spiral tower (~16 × 16 floor, ~31 m tall): a tall rotational climb around a central axis with ice, three bounce pads, four cannons, 6 buttons, 2 moving platforms, and lava (1.1 m/s). Introduces bounce pads, ice floors, and cannons.
 
 **Level 5 - Grid Maze:**
-Open grid weave (~20 × 20 floor, ~23 m tall): a checkerboard of platforms forming a wide 3D maze with the most route choices, ice, three bounce pads, three cannons, 5 buttons, 3 saw blades, and lava (0.95 m/s).
+Open grid weave (~20 × 20 floor, ~23 m tall): a checkerboard of platforms forming a wide 3D maze with the most route choices, ice, three bounce pads, three cannons, 5 buttons, 3 moving platforms, and lava (0.95 m/s).
 
 **Level 6 - The Ladder:**
-Switchback ladder (~14 × 14 floor, ~20 m tall): two columns weave upward with ice patches, three bounce pads, two cannons, 4 buttons, 2 saw blades, and lava (0.85 m/s). The final chamber.
+Switchback ladder (~14 × 14 floor, ~20 m tall): two columns weave upward with ice patches, three bounce pads, two cannons, 4 buttons, 2 moving platforms, and lava (0.85 m/s). The final chamber.
 
 ---
 
@@ -211,7 +211,7 @@ These are the main systems an AI game-development assistant should understand wh
 | Climbing System | Allows climbing on designated surfaces using stamina |
 | Stamina System | Tracks and manages climbing energy |
 | Lava System | Controls the continuously rising lava |
-| Hazard System | Handles moving saw blades and other obstacles |
+| Hazard System | Handles moving platforms, cannon fire, and other obstacles |
 | Interaction System | Allows players to activate buttons and control panels |
 | Door System | Controls locked and unlocked exit gates |
 | Level System | Loads and manages individual test chambers |

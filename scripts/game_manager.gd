@@ -24,7 +24,7 @@ var player: CharacterBody3D = null
 var player_mesh: MeshInstance3D = null
 var lava: StaticBody3D = null
 var exit_node: Node3D = null
-var saws: Array = []
+var moving_platforms: Array = []
 var buttons: Array = []
 var camera: Camera3D = null
 
@@ -389,6 +389,15 @@ func _run_selftest():
 		var grip_high: bool = current_wall != null
 		print("[test] climb grip mid-wall=%s above-top=%s (expect true/false)" % [grip_low, grip_high])
 
+	# ---- moving platform test (if the level has one) ----
+	if moving_platforms.size() > 0:
+		var mp0: Node3D = moving_platforms[0]
+		var mp0_start: Vector3 = mp0.position
+		for i in range(30):
+			await get_tree().physics_frame
+		var moved: float = (mp0.position - mp0_start).length()
+		print("[test] moving platform -> moved %.2f m (expect > 0)" % moved)
+
 	# ---- bounce pad test (if the level has one) ----
 	var bp: Node = null
 	for c in get_children():
@@ -578,11 +587,20 @@ func update_game(delta: float):
 	if lava and lava_started:
 		lava.position.y += lava.get_meta("rise_speed", 0.4) * delta
 
-	# ---- saws
-	for s in saws:
-		move_saw(s, delta)
-		if player.position.distance_to(s.position) < 1.0:
-			kill_player("You were sliced by a saw blade!")
+	# ---- moving platforms (ride them across gaps)
+	for mp in moving_platforms:
+		var mt: float = mp.get_meta("mp_timer", 0.0) + delta * mp.get_meta("mp_speed", 1.0)
+		mp.set_meta("mp_timer", mt)
+		var mo: Vector3 = mp.get_meta("mp_origin", mp.position)
+		var mr: float = mp.get_meta("mp_range", 3.0)
+		var moff: float = sin(mt) * mr
+		match mp.get_meta("mp_axis", "x"):
+			"z":
+				mp.position = Vector3(mo.x, mo.y, mo.z + moff)
+			"y":
+				mp.position = Vector3(mo.x, mo.y + moff, mo.z)
+			_:
+				mp.position = Vector3(mo.x + moff, mo.y, mo.z)
 
 	# ---- death checks
 	if player.position.y < fall_limit:
@@ -627,20 +645,6 @@ func update_climb_target():
 				current_wall = child
 				current_wall_top = top
 				return
-
-func move_saw(saw: Node3D, delta: float):
-	var t: float = saw.get_meta("timer", 0.0) + delta * saw.get_meta("speed", 1.0)
-	saw.set_meta("timer", t)
-	var r: float = saw.get_meta("range", 2.0)
-	var origin: Vector3 = saw.get_meta("origin", saw.position)
-	var off: float = sin(t) * r
-	match saw.get_meta("axis", "x"):
-		"z":
-			saw.position.z = origin.z + off
-		"y":
-			saw.position.y = origin.y + off
-		_:
-			saw.position.x = origin.x + off
 
 func update_hud():
 	if not hud:
@@ -896,29 +900,26 @@ func add_wall(name: String, pos: Vector3, size: Vector3):
 	b.set_meta("half_height", size.y * 0.5)
 	add_child(b)
 
-func add_saw(name: String, pos: Vector3, radius: float, axis: String, rng: float, speed: float):
-	var a := Area3D.new()
-	a.name = name
-	a.position = pos
+func add_moving_platform(name: String, pos: Vector3, size: Vector3, axis: String, rng: float, speed: float):
+	var b := AnimatableBody3D.new()
+	b.name = name
+	b.position = pos
+	b.sync_to_physics = true
 	var cs := CollisionShape3D.new()
-	var cyl := CylinderShape3D.new()
-	cyl.radius = radius
-	cyl.height = 0.2
-	cs.shape = cyl
-	a.add_child(cs)
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = 0.2
-	_add_mesh(a, cm, Color(0.85, 0.85, 0.9))
-	a.set_meta("is_saw", true)
-	a.set_meta("axis", axis)
-	a.set_meta("range", rng)
-	a.set_meta("speed", speed)
-	a.set_meta("origin", pos)
-	a.set_meta("timer", 0.0)
-	add_child(a)
-	saws.append(a)
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	b.add_child(cs)
+	var bm := BoxMesh.new()
+	bm.size = size
+	_add_mesh(b, bm, Color(0.95, 0.72, 0.2))  # amber
+	b.set_meta("mp_axis", axis)
+	b.set_meta("mp_range", rng)
+	b.set_meta("mp_speed", speed)
+	b.set_meta("mp_origin", pos)
+	b.set_meta("mp_timer", 0.0)
+	add_child(b)
+	moving_platforms.append(b)
 
 func add_button(name: String, pos: Vector3):
 	var a := Area3D.new()
@@ -1009,7 +1010,7 @@ func clear_level():
 	lava = null
 	exit_node = null
 	camera = null
-	saws = []
+	moving_platforms = []
 	buttons = []
 	cannons = []
 	projectiles = []
@@ -1079,6 +1080,8 @@ func build_level_1():
 	# --- climbable walls ---
 	add_wall("Wall1", Vector3(-6, 6.6, 1.8), Vector3(2.6, 4.4, 0.4))
 
+	add_moving_platform("Move1", Vector3(0, 3.0, 0), Vector3(3.0, 0.4, 3.0), "z", 2.0, 1.5)
+
 	# --- buttons + exit ---
 	add_button("Button_LB", Vector3(0, 4.7, -4))
 	add_button("Button_RB", Vector3(0, 6.9, 4))
@@ -1123,9 +1126,9 @@ func build_level_2():
 	# --- climbable walls ---
 	add_wall("Wall1", Vector3(-8, 8.8, 2.2), Vector3(2.6, 4.6, 0.4))
 
-	# --- saw blades ---
-	add_saw("Saw1", Vector3(0, 5.5, 0), 0.7, "x", 2.4, 1.8)
-	add_saw("Saw2", Vector3(0, 15.5, 0), 0.7, "x", 2.4, 2.0)
+	# --- moving platforms ---
+	add_moving_platform("Move1", Vector3(0.0, 5.5, 0.0), Vector3(3.0, 0.4, 3.0), "x", 2.4, 1.8)
+	add_moving_platform("Move2", Vector3(0.0, 16.1, 0.0), Vector3(3.0, 0.4, 3.0), "x", 2.4, 2.0)
 
 	# --- buttons + exit ---
 	add_button("Button_Lc", Vector3(-4, 6.9, 2))
@@ -1189,10 +1192,10 @@ func build_level_3():
 	add_wall("Wall1", Vector3(-11, 9.1, -2.0), Vector3(2.6, 4.6, 0.4))
 	add_wall("Wall2", Vector3(11, 13.5, 6.0), Vector3(2.6, 4.6, 0.4))
 
-	# --- saw blades ---
-	add_saw("Saw1", Vector3(0, 5.5, 0), 0.8, "x", 3.0, 2.0)
-	add_saw("Saw2", Vector3(0, 11.0, 0), 0.8, "x", 3.0, 2.2)
-	add_saw("Saw3", Vector3(0, 17.0, 0), 0.8, "x", 3.0, 2.4)
+	# --- moving platforms ---
+	add_moving_platform("Move1", Vector3(0.0, 5.5, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.0)
+	add_moving_platform("Move2", Vector3(0.0, 11.6, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.2)
+	add_moving_platform("Move3", Vector3(0.0, 17.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.4)
 
 	# --- buttons + exit ---
 	add_button("Button_SideA", Vector3(-11, 6.9, 0))
@@ -1255,9 +1258,9 @@ func build_level_6():
 	add_cannon("Cannon1", Vector3(-3, 5.1, -3), 3.6, 11.0)
 	add_cannon("Cannon2", Vector3(3, 16.1, -3), 3.4, 11.0)
 
-	# --- saw blades ---
-	add_saw("Saw1", Vector3(0, 4.0, 0), 0.7, "x", 2.4, 1.8)
-	add_saw("Saw2", Vector3(-3, 12.0, 0), 0.7, "x", 2.4, 2.0)
+	# --- moving platforms ---
+	add_moving_platform("Move1", Vector3(0.0, 4.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 2.4, 1.8)
+	add_moving_platform("Move2", Vector3(-3.0, 12.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 2.4, 2.0)
 
 	# --- buttons + exit ---
 	add_button("Button_SL2", Vector3(-8, 6.9, 0))
@@ -1348,10 +1351,10 @@ func build_level_5():
 	add_cannon("Cannon2", Vector3(-6, 7.3, -6), 3.1, 12.0)
 	add_cannon("Cannon3", Vector3(-6, 16.1, -6), 2.9, 12.0)
 
-	# --- saw blades ---
-	add_saw("Saw1", Vector3(0, 4.0, 0), 0.8, "x", 3.0, 2.0)
-	add_saw("Saw2", Vector3(-6, 10.0, 0), 0.8, "x", 3.0, 2.2)
-	add_saw("Saw3", Vector3(6, 15.0, 0), 0.8, "x", 3.0, 2.4)
+	# --- moving platforms ---
+	add_moving_platform("Move1", Vector3(0.0, 4.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.0)
+	add_moving_platform("Move2", Vector3(-6.0, 10.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.2)
+	add_moving_platform("Move3", Vector3(6.0, 15.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.4)
 
 	# --- buttons + exit ---
 	add_button("Button_SL2", Vector3(-11, 6.9, 0))
@@ -1414,9 +1417,9 @@ func build_level_4():
 	add_cannon("Cannon3", Vector3(5.34, 22.7, -4.53), 3.0, 13.0)
 	add_cannon("Cannon4", Vector3(2.82, 29.3, 6.41), 3.0, 13.0)
 
-	# --- saw blades ---
-	add_saw("Saw1", Vector3(-5.52, 11.0, 4.3), 0.8, "x", 2.2, 2.2)
-	add_saw("Saw2", Vector3(5.34, 22.0, -4.53), 0.8, "x", 2.2, 2.4)
+	# --- moving platforms ---
+	add_moving_platform("Move1", Vector3(-5.52, 11.6, 4.3), Vector3(3.0, 0.4, 3.0), "x", 2.2, 2.2)
+	add_moving_platform("Move2", Vector3(5.34, 22.6, -4.53), Vector3(3.0, 0.4, 3.0), "x", 2.2, 2.4)
 
 	# --- buttons + exit ---
 	add_button("Button_BS2", Vector3(3.9, 6.9, 11.35))
