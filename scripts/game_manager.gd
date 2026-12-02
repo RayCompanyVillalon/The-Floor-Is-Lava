@@ -715,7 +715,7 @@ func build_level_1():
 	add_exit("Exit", Vector3(0, 12.4, 0))
 
 	add_player(spawn_point)
-	add_lava(-5.0, 0.28)
+	add_lava(-5.0, 0.42)
 	add_camera(Vector3(0, 8, 12), Vector3(0, 6, 0))
 
 func build_level_2():
@@ -726,88 +726,108 @@ func build_level_2():
 	camera_distance = camera_base_distance
 	camera_pitch = 0.45
 
-	# --- twin-column lattice: weave between two towers, bridges, a climb ladder ---
+	# --- touched-up twin columns: zig-zag towers, bridges, alcove, climb nook ---
 	add_platform("Ground", Vector3(0, 0, 0), Vector3(14, 0.4, 14))
-	add_platform("L1", Vector3(-4, 2.2, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("R1", Vector3(4, 3.3, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("L2", Vector3(-4, 4.4, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("R2", Vector3(4, 5.5, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("L3", Vector3(-4, 6.6, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("R3", Vector3(4, 7.7, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("L4", Vector3(-4, 8.8, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("R4", Vector3(4, 9.9, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("L5", Vector3(-4, 11.0, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("R5", Vector3(4, 12.1, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("L6", Vector3(-4, 13.2, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("R6", Vector3(4, 14.3, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("L7", Vector3(-4, 15.4, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("R7", Vector3(4, 16.5, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("Br1", Vector3(0, 8.8, 0), Vector3(5.0, 0.4, 5.0))
-	add_platform("Br2", Vector3(0, 13.2, 0), Vector3(5.0, 0.4, 5.0))
+	add_platform("La", Vector3(-4, 2.2, 2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Lb", Vector3(-4, 4.4, -2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Lc", Vector3(-4, 6.6, 2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Ld", Vector3(-4, 8.8, -2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Le", Vector3(-4, 11.0, 2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Lf", Vector3(-4, 13.2, -2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Lg", Vector3(-4, 15.4, 2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Ra", Vector3(4, 2.2, -2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Rb", Vector3(4, 4.4, 2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Rc", Vector3(4, 6.6, -2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Rd", Vector3(4, 8.8, 2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Re", Vector3(4, 11.0, -2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Rf", Vector3(4, 13.2, 2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Rg", Vector3(4, 15.4, -2), Vector3(3.0, 0.4, 3.0))
+	add_platform("Br1", Vector3(0, 8.8, 0), Vector3(4.0, 0.4, 4.0))
+	add_platform("Br2", Vector3(0, 13.2, 0), Vector3(4.0, 0.4, 4.0))
+	add_platform("Alcove", Vector3(-8, 6.6, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("Nook", Vector3(-8, 11.0, 0), Vector3(2.8, 0.4, 2.8))
 	add_platform("Top", Vector3(0, 18.4, 0), Vector3(4.5, 0.4, 4.5))
-	add_platform("Nook", Vector3(0, 8.8, -6), Vector3(2.8, 0.4, 2.8))
 
 	# --- climbable walls ---
-	add_wall("Wall1", Vector3(-4, 5.5, 1.7), Vector3(2.6, 6.6, 0.4))
+	add_wall("Wall1", Vector3(-8, 8.8, 2.2), Vector3(2.6, 4.6, 0.4))
 
 	# --- saw blades ---
-	add_saw("Saw1", Vector3(0, 5.5, 0), 0.7, "x", 2.4, 1.7)
-	add_saw("Saw2", Vector3(0, 15.5, 0), 0.7, "x", 2.4, 1.9)
+	add_saw("Saw1", Vector3(0, 5.5, 0), 0.7, "x", 2.4, 1.8)
+	add_saw("Saw2", Vector3(0, 15.5, 0), 0.7, "x", 2.4, 2.0)
 
 	# --- buttons + exit ---
-	add_button("Button_L3", Vector3(-4, 6.9, 0))
-	add_button("Button_Nook", Vector3(0, 9.1, -6))
-	add_button("Button_R6", Vector3(4, 14.6, 0))
+	add_button("Button_Lc", Vector3(-4, 6.9, 2))
+	add_button("Button_Rd", Vector3(4, 9.1, 2))
+	add_button("Button_Nook", Vector3(-8, 11.3, 0))
 	add_exit("Exit", Vector3(0, 19.8, 0))
 
 	add_player(spawn_point)
-	add_lava(-6.0, 0.42)
+	add_lava(-6.0, 0.63)
 	add_camera(Vector3(0, 12, 18), Vector3(0, 10, 0))
 
 func build_level_3():
 	buttons_needed = 4
 	spawn_point = Vector3(0, 1.0, 0)
-	fall_limit = -17.0
-	camera_base_distance = 20.0
+	fall_limit = -18.0
+	camera_base_distance = 28.0
 	camera_distance = camera_base_distance
-	camera_pitch = 0.43
+	camera_pitch = 0.45
 
-	# --- dense gauntlet: staggered ledges, dead ends, two climb towers ---
-	add_platform("Ground", Vector3(0, 0, 0), Vector3(14, 0.4, 14))
-	add_platform("P1", Vector3(-3, 2.2, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("P2", Vector3(3, 2.2, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("P3", Vector3(-3, 4.4, -3), Vector3(3.0, 0.4, 3.0))
-	add_platform("P4", Vector3(3, 4.4, 3), Vector3(3.0, 0.4, 3.0))
-	add_platform("P5", Vector3(-3, 6.6, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("P6", Vector3(3, 6.6, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("P7", Vector3(-3, 8.8, 3), Vector3(3.0, 0.4, 3.0))
-	add_platform("P8", Vector3(3, 8.8, -3), Vector3(3.0, 0.4, 3.0))
-	add_platform("P9", Vector3(-3, 11.0, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("P10", Vector3(3, 11.0, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("Mid", Vector3(0, 13.2, 0), Vector3(4.0, 0.4, 4.0))
-	add_platform("Top", Vector3(0, 16.0, 0), Vector3(4.5, 0.4, 4.5))
-	add_platform("Dead", Vector3(0, 4.4, -6), Vector3(2.8, 0.4, 2.8))
-	add_platform("CAbase", Vector3(-7, 4.4, -4), Vector3(3.0, 0.4, 3.0))
-	add_platform("CAtop", Vector3(-7, 9.0, -4), Vector3(2.8, 0.4, 2.8))
-	add_platform("CBbase", Vector3(7, 9.0, 4), Vector3(3.0, 0.4, 3.0))
-	add_platform("CBtop", Vector3(7, 13.6, 4), Vector3(2.8, 0.4, 2.8))
+	# --- expansive multi-lane maze: three interwoven lanes, side routes, two climb nooks ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(20, 0.4, 20))
+	add_platform("A0", Vector3(-6, 2.2, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("B0", Vector3(0, 2.2, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("C0", Vector3(6, 2.2, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("A1", Vector3(-6, 4.4, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("B1", Vector3(0, 4.4, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("C1", Vector3(6, 4.4, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("A2", Vector3(-6, 6.6, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("B2", Vector3(0, 6.6, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("C2", Vector3(6, 6.6, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("A3", Vector3(-6, 8.8, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("B3", Vector3(0, 8.8, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("C3", Vector3(6, 8.8, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("A4", Vector3(-6, 11.0, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("B4", Vector3(0, 11.0, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("C4", Vector3(6, 11.0, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("A5", Vector3(-6, 13.2, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("B5", Vector3(0, 13.2, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("C5", Vector3(6, 13.2, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("A6", Vector3(-6, 15.4, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("B6", Vector3(0, 15.4, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("C6", Vector3(6, 15.4, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("A7", Vector3(-6, 17.6, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("B7", Vector3(0, 17.6, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("C7", Vector3(6, 17.6, 4), Vector3(3.2, 0.4, 3.2))
+	add_platform("A8", Vector3(-6, 19.8, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("B8", Vector3(0, 19.8, -4), Vector3(3.2, 0.4, 3.2))
+	add_platform("C8", Vector3(6, 19.8, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("Top", Vector3(0, 22.0, 0), Vector3(5.0, 0.4, 5.0))
+	add_platform("SideA", Vector3(-11, 6.6, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideB", Vector3(11, 11.0, 4), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideC", Vector3(-11, 15.4, -4), Vector3(3.0, 0.4, 3.0))
+	add_platform("SideD", Vector3(11, 19.8, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("Dead1", Vector3(0, 8.8, 10), Vector3(2.8, 0.4, 2.8))
+	add_platform("Dead2", Vector3(0, 15.4, -10), Vector3(2.8, 0.4, 2.8))
+	add_platform("Nook3a", Vector3(-10, 11.0, 7.0), Vector3(2.6, 0.4, 2.6))
+	add_platform("Nook3b", Vector3(10, 17.6, -7.0), Vector3(2.6, 0.4, 2.6))
 
 	# --- climbable walls ---
-	add_wall("Wall1", Vector3(-7, 6.7, -2.2), Vector3(2.6, 4.6, 0.4))
-	add_wall("Wall2", Vector3(7, 11.3, 5.8), Vector3(2.6, 4.6, 0.4))
+	add_wall("Wall1", Vector3(-10, 9.0, 7.0), Vector3(2.6, 4.6, 0.4))
+	add_wall("Wall2", Vector3(10, 15.4, -7.0), Vector3(2.6, 4.6, 0.4))
 
 	# --- saw blades ---
-	add_saw("Saw1", Vector3(-3, 5.5, 0), 0.7, "x", 2.2, 1.8)
-	add_saw("Saw2", Vector3(3, 10.0, 0), 0.7, "x", 2.2, 2.0)
-	add_saw("Saw3", Vector3(0, 9.0, 0), 0.7, "x", 2.6, 2.0)
+	add_saw("Saw1", Vector3(0, 5.5, 0), 0.8, "x", 3.0, 2.0)
+	add_saw("Saw2", Vector3(0, 11.0, 0), 0.8, "x", 3.0, 2.2)
+	add_saw("Saw3", Vector3(0, 17.0, 0), 0.8, "x", 3.0, 2.4)
 
 	# --- buttons + exit ---
-	add_button("Button_Dead", Vector3(0, 4.7, -6))
-	add_button("Button_CAtop", Vector3(-7, 9.3, -4))
-	add_button("Button_CBtop", Vector3(7, 13.9, 4))
-	add_button("Button_P7", Vector3(-3, 9.1, 3))
-	add_exit("Exit", Vector3(0, 17.4, 0))
+	add_button("Button_SideA", Vector3(-11, 6.9, 0))
+	add_button("Button_SideB", Vector3(11, 11.3, 4))
+	add_button("Button_Nook3a", Vector3(-10, 11.3, 7.0))
+	add_button("Button_Nook3b", Vector3(10, 17.9, -7.0))
+	add_exit("Exit", Vector3(0, 23.4, 0))
 
 	add_player(spawn_point)
-	add_lava(-7.0, 0.50)
-	add_camera(Vector3(0, 11, 16), Vector3(0, 9, 0))
+	add_lava(-8.0, 0.75)
+	add_camera(Vector3(0, 14, 22), Vector3(0, 12, 0))

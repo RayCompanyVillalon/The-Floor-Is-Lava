@@ -126,13 +126,13 @@ The chambers become progressively more challenging. Difficulty increases through
 - Faster-rising lava
 
 **Level 1 - Introduction:**
-Tight switchback (~12 × 12 floor, ~13 m tall): twin columns climbed alternately, side branches and a dead end, 3 buttons (one up a climbable wall on a high perch), and slow lava (0.28 m/s). Teaches movement, momentum, the double jump, and wall climbing.
+Tight switchback (~12 × 12 floor, ~13 m tall): twin columns climbed alternately, side branches and a dead end, 3 buttons (one up a climbable wall on a high perch), and lava (0.42 m/s). Teaches movement, momentum, the double jump, and wall climbing.
 
 **Level 2 - Hazards:**
-Twin-column lattice (~14 × 14 floor, ~20 m tall): two towers you weave between with bridges, plus a climbable ladder that skips a tier, 3 buttons, 2 moving saw blades, and medium lava (0.42 m/s). Introduces hazards and vertical route choice.
+Twin-column zig-zag (~14 × 14 floor, ~20 m tall): two towers that weave in depth, bridges, an alcove and a climbable nook, 3 buttons, 2 moving saw blades, and lava (0.63 m/s). Introduces hazards and vertical route choice.
 
 **Level 3 - The Challenge:**
-Dense gauntlet (~14 × 14 floor, ~17 m tall): staggered ledges, a dead-end branch and two climb towers leading to buttons, 4 buttons, 3 saw blades, and fast lava (0.5 m/s). Tests all skills.
+Expansive multi-lane maze (~20 × 20 floor, ~23 m tall): three interwoven lanes with side routes, dead ends and two climbable nooks leading to buttons, 4 buttons, 3 saw blades, and lava (0.75 m/s). Tests all skills.
 
 All chambers use the same platform/jump scale, so every platform is reachable with a
 single jump, while climbing opens extra routes. The camera auto-frames each chamber's

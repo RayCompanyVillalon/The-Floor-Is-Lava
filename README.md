@@ -57,8 +57,8 @@ chamber and you can zoom with the mouse wheel.
 | Chamber | Layout | Buttons | Saw blades | Approx. height |
 |---------|--------|---------|-----------|----------------|
 | 1 | Tight switchback — twin columns + a climb perch | 3 | — | ~13 m |
-| 2 | Twin-column lattice — weave between towers, ladder climb | 3 | 2 | ~20 m |
-| 3 | Gauntlet — staggered ledges, dead end, two climb towers | 4 | 3 | ~17 m |
+| 2 | Twin-column zig-zag — weave between towers, alcove + climb nook | 3 | 2 | ~20 m |
+| 3 | Expansive multi-lane maze — three interwoven lanes, side routes, two climb nooks | 4 | 3 | ~23 m |
 
 **Wall climbing** is a real route now — some platforms and buttons are best reached by
 grabbing a wall and climbing it (or serve as a shortcut that skips tiers).
@@ -67,8 +67,8 @@ grabbing a wall and climbing it (or serve as a shortcut that skips tiers).
 coasts to a stop when you let go, so you can build up speed and carry it between
 platforms. Stamina (150) is spent only while climbing.
 
-**Lava** starts just below the arena and rises the whole time, so there's pressure from
-the very first jump.
+**Lava** starts just below the arena and rises the whole time — and it climbs quickly,
+so keep moving. Speed increases each chamber.
 
 ## Project layout
 
