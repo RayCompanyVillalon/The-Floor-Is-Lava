@@ -1,0 +1,134 @@
+# Changelog
+
+All notable changes to **The Floor Is Lava** are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Commit hashes are included in parentheses for traceability.
+
+---
+
+## [Unreleased]
+
+### Planned
+- Additional chambers beyond 6
+- More cannon/pad placement variety (circular and timed paths)
+- Optional: souls-style chamber-name title card on entry
+
+---
+
+## [0.10.0] - 2026-12-02 — Hazards, obstacles & polish
+
+### Fixed
+- **Moving platforms** repositioned so their **full swept path** clears all geometry — no
+  intersections or near-contacts (checked against platforms and other movers). (`c880b40`)
+- **Moving platforms** no longer sit flush/inside platforms; the checker now sweeps the whole
+  travel volume instead of sampling three points. (`c880b40`)
+- **Climb walls** released near the top edge so you can climb over instead of getting stuck
+  (grip now has no hitbox on the top "short edge"), plus a vault assist. (`fef871e`)
+- **Cannon balls** are now stopped by platforms and walls (raycast per frame) instead of
+  passing through them. (`02a14d8`)
+- **Climb walls** are planted beside platforms (verified no overlap) rather than phasing into
+  them. (`02a14d8`)
+
+### Added
+- **Vertical (up/down) moving platforms** — elevators in clear shafts across chambers 2–6,
+  mixed with the horizontal ones. (`dee9dbe`)
+- **Per-platform travel distances** — every moving platform now has an explicit distance
+  (e.g. 8 m sweeps 4 m each way), verified at travel extremes. (`2a1a3ff`)
+- **Moving platforms** replace saw blades — rideable amber platforms (AnimatableBody3D) that
+  carry the player across gaps and up shafts. Placed in all six chambers. (`dd35ab4`)
+- **Bounce pads**: vivid **violet** colour and a **rising wind particle effect** off the pad
+  face. (`4978f03`)
+- **Named chambers** shown in the HUD (Switchback, Twin Columns, Crossroads, Spiral Tower,
+  Grid Maze, The Ladder). (`48464dd`)
+- **Souls-style "YOU DIED" death screen** — Cinzel (OFL Roman serif) title, dark-red on a
+  dimming overlay, fading in, with an original synthesized tolling-gong SFX. (`ea2a444`)
+- Automated self-tests for **moving platforms**, **bounce pads**, **climb grip**, **ice**,
+  **dash**, **cannons**, jump/double-jump and mouse-look.
+
+### Changed
+- **Chambers 4 and 6 swapped** — chamber 4 is now the Spiral Tower, chamber 6 is The Ladder. (`48464dd`)
+- **Bounce walls → bounce pads** (tilted at 90°, placed at intervals, 2× launch). (`fef871e`)
+- **Evil spheres → cannons** that fire knock-back balls. (`134ec48`)
+- **Saw blades removed** entirely, replaced by moving platforms. (`dd35ab4`)
+- **Level 3 climb walls** relocated to the isolated side platforms. (`48464dd`)
+- **Levels 4–6** rebuilt as three distinct layouts: switchback ladder / grid weave / spiral
+  tower, verified overlap-free and reachable. (`02a14d8`)
+- Documentation updated to reflect all of the above (`README.md`, `DESIGN.md`).
+
+### Removed
+- Saw blades and their contact-kill behaviour. (`dd35ab4`)
+- Homing "evil spheres". (`134ec48`)
+- Bounce **walls** (superseded by bounce pads). (`fef871e`)
+
+---
+
+## [0.9.0] - 2026-12-02 — Chambers 4–6 & new mechanics
+
+### Added
+- **Chambers 4, 5 and 6** with increasing size, difficulty and expansion. (`19d0d8b`)
+- **Dash** on `Shift` — thrusts the player toward wherever the camera is facing (never straight
+  down); HUD shows when it's ready. (`134ec48`)
+- **Debug menu** on `Y`, with `P` to **skip chambers**. (`134ec48`)
+- **K** toggles the on-screen instructions. (`134ec48`)
+- Initial obstacles: homing evil spheres, bounce walls, and **ice floors** (very low friction). (`19d0d8b`)
+
+### Changed
+- All lava rise speeds increased **1.5×**. (`56a25e2`)
+- Level 3 became an expansive multi-lane maze; Level 2 touched up (zig-zag towers, alcove +
+  climb nook). (`56a25e2`)
+- All three original chambers redesigned as distinct tighter mazes — switchback / twin-column
+  lattice / gauntlet — with branching routes and climbable-wall routes. (`351bdb1`)
+
+---
+
+## [0.5.0] - 2026-12-02 — Feel, scale & camera
+
+### Added
+- **Double jump** (Space in mid-air) on every level; HUD jump counter. (`1f09dde`)
+- **Mouse-wheel camera zoom** and **per-chamber auto pull-back**. (`280ff60`)
+- Walls climbable along their full height; shorter climb-wall hitboxes. (`280ff60`, `1e30e63`)
+
+### Changed
+- **Higher single jump** and a **right-click-drag orbit camera**; movement is now
+  **camera-relative**. (`1f09dde`)
+- All chambers expanded to roughly **2× size** (taller + wider) with branching paths. (`280ff60`)
+- **Momentum-based rolling** for the player sphere (accelerates, coasts, carries speed). (`1e30e63`)
+- **Lava starts closer** to the player; stamina, fall limit and climb timing retuned. (`1e30e63`)
+
+---
+
+## [0.3.0] - 2026-12-02 — Playable prototype
+
+### Added
+- Working **3D platformer**: visible geometry, meshes/materials, lighting, a follow camera and
+  an on-screen HUD. (`74f9660`)
+- **Three test chambers** with requesting buttons and an exit gate. (`1a065b3`)
+- `run.sh` launcher and `README.md` with controls. (`a22ad26`)
+- **Rising lava** with a **grace period** — it only starts rising once you first move. (`185423c`)
+
+### Changed
+- Rewrote the initial project from invisible/no-physics stubs into a real, playable
+  `CharacterBody3D` game (WASD + Space controls). (`74f9660`)
+
+---
+
+## [0.1.0] - 2026-11-18 / 2026-11-20 — Design
+
+### Added
+- **Game Design Document** (`DESIGN.md`) — game loop, mechanics, structure, setting, and the
+  initial paper prototype (a Snakes-and-Ladders-inspired grid with rising lava). (`2ee4072`, `a60d0bc`)
+- Initial repository contents. (`cfa0f2c`)
+
+---
+
+## Credits & licenses
+
+- **Font:** [Cinzel](https://fonts.google.com/specimen/Cinzel) — SIL Open Font License 1.1
+  (`assets/fonts/Cinzel.ttf`).
+- **Death sound:** original, synthesized procedurally (`assets/audio/you_died.wav`).
+- The "YOU DIED" presentation is an homage and includes no third-party (FromSoftware) assets.
+
+## Repository
+
+<https://github.com/RayCompanyVillalon/The-Floor-Is-Lava>

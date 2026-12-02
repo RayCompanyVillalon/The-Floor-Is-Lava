@@ -100,6 +100,7 @@ scripts/game_manager.gd
                      lava, hazards, buttons, exit, camera, HUD
 run.sh               Convenience launcher
 DESIGN.md            Game design document
+CHANGELOG.md         Full history of changes made to the project
 ```
 
 Levels are built procedurally at runtime, so they're easy to tweak — see
