@@ -37,6 +37,7 @@ var buttons_needed: int = 1
 var buttons_pressed: int = 0
 var exit_open: bool = false
 var level_time: float = 0.0
+var lava_started: bool = false
 
 # tuning
 const SPEED: float = 7.0
@@ -162,6 +163,11 @@ func update_game(delta: float):
 	if dir.length() > 0.0:
 		dir = dir.normalized()
 
+	# lava only begins rising once the player starts moving (grace period)
+	if not lava_started and (dir.length() > 0.0 or Input.is_action_just_pressed("jump")):
+		lava_started = true
+		print("The lava begins to rise!")
+
 	# ---- gravity
 	if not player.is_on_floor():
 		player.velocity.y -= GRAVITY * delta
@@ -210,7 +216,7 @@ func update_game(delta: float):
 		camera.look_at(player.position + Vector3(0.0, 3.0, 0.0))
 
 	# ---- rising lava
-	if lava:
+	if lava and lava_started:
 		lava.position.y += lava.get_meta("rise_speed", 0.4) * delta
 
 	# ---- saws
@@ -313,6 +319,7 @@ func respawn_player():
 	buttons_pressed = 0
 	exit_open = false
 	level_time = 0.0
+	lava_started = false
 	# reset buttons + exit colour
 	for b in buttons:
 		b.set_meta("activated", false)
@@ -509,6 +516,7 @@ func clear_level():
 	buttons_pressed = 0
 	exit_open = false
 	level_time = 0.0
+	lava_started = false
 	message = ""
 	for child in get_children():
 		if child is CanvasLayer or child is WorldEnvironment or child is DirectionalLight3D:
