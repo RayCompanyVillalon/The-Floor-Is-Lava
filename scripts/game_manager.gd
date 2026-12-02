@@ -1131,7 +1131,7 @@ func build_level_2():
 
 	# --- moving platforms ---
 	add_moving_platform("Move1", Vector3(0.0, 5.5, 0.0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 1.8)
-	add_moving_platform("Move2", Vector3(0.0, 16.1, 0.0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
+	add_moving_platform("Move2", Vector3(0.0, 15.6, 0.0), Vector3(3.0, 0.4, 3.0), "y", 4.0, 2.0)
 
 	# --- buttons + exit ---
 	add_button("Button_Lc", Vector3(-4, 6.9, 2))
@@ -1197,7 +1197,7 @@ func build_level_3():
 
 	# --- moving platforms ---
 	add_moving_platform("Move1", Vector3(0.0, 5.5, 0.0), Vector3(3.0, 0.4, 3.0), "x", 8.0, 2.0)
-	add_moving_platform("Move2", Vector3(0.0, 11.6, 0.0), Vector3(3.0, 0.4, 3.0), "x", 8.0, 2.2)
+	add_moving_platform("Move2", Vector3(0.0, 14.5, 0.0), Vector3(3.0, 0.4, 3.0), "y", 3.0, 2.2)
 	add_moving_platform("Move3", Vector3(0.0, 17.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 8.0, 2.4)
 
 	# --- buttons + exit ---
@@ -1263,7 +1263,7 @@ func build_level_6():
 
 	# --- moving platforms ---
 	add_moving_platform("Move1", Vector3(0.0, 4.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 5.0, 1.8)
-	add_moving_platform("Move2", Vector3(-3.0, 12.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 5.0, 2.0)
+	add_moving_platform("Move2", Vector3(0.0, 8.8, 0.0), Vector3(2.4, 0.4, 2.4), "y", 4.0, 2.0)
 
 	# --- buttons + exit ---
 	add_button("Button_SL2", Vector3(-8, 6.9, 0))
@@ -1356,7 +1356,7 @@ func build_level_5():
 
 	# --- moving platforms ---
 	add_moving_platform("Move1", Vector3(0.0, 4.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 7.0, 2.0)
-	add_moving_platform("Move2", Vector3(-6.0, 10.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 7.0, 2.2)
+	add_moving_platform("Move2", Vector3(3.0, 5.0, 3.0), Vector3(3.0, 0.4, 3.0), "y", 5.0, 2.2)
 	add_moving_platform("Move3", Vector3(6.0, 15.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 7.0, 2.4)
 
 	# --- buttons + exit ---
@@ -1421,7 +1421,7 @@ func build_level_4():
 	add_cannon("Cannon4", Vector3(2.82, 29.3, 6.41), 3.0, 13.0)
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(-5.52, 11.6, 4.3), Vector3(3.0, 0.4, 3.0), "x", 3.5, 2.2)
+	add_moving_platform("Move1", Vector3(0.0, 8.0, 0.0), Vector3(3.0, 0.4, 3.0), "y", 6.0, 2.2)
 	add_moving_platform("Move2", Vector3(5.34, 22.6, -4.53), Vector3(3.0, 0.4, 3.0), "x", 3.5, 2.4)
 
 	# --- buttons + exit ---
