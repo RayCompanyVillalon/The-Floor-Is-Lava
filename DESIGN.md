@@ -126,13 +126,13 @@ The chambers become progressively more challenging. Difficulty increases through
 - Faster-rising lava
 
 **Level 1 - Introduction:**
-Large chamber (~16 × 16 floor, ~17 m tall) with 11 platforms, 3 side branches, 2 climbable walls, 2 buttons, and slow lava (0.35 m/s). Teaches basic movement, jumping, the double jump, and button activation, with plenty of room to explore.
+Wide chamber (~20 × 20 floor, ~23 m tall) with a spiralling main route, 2 side branches, 2 short climbable walls, 2 buttons, and slow lava (0.30 m/s) starting just below the arena. Teaches basic movement, momentum, the double jump, and button activation with lots of room to explore.
 
 **Level 2 - Hazards:**
-Bigger chamber (~13 × 13 floor, ~23 m tall) with 14 platforms, 3 side branches, 3 walls, 2 moving saw blades, 3 buttons, and medium lava (0.5 m/s). Introduces environmental hazards and multi-button puzzles across a longer climb.
+Larger chamber (~18 × 18 floor, ~30 m tall) with 12 spiral platforms, 3 side branches, 3 walls, 2 moving saw blades, 3 buttons, and medium lava (0.45 m/s). Introduces environmental hazards and multi-button puzzles across a longer climb.
 
 **Level 3 - The Challenge:**
-Tall chamber (~11 × 11 floor, ~30 m tall) with 17 platforms, 3 side branches, 4 walls, 3 saw blades, 4 buttons, and fast lava (0.6 m/s). Tests all skills learned.
+Tall chamber (~16 × 16 floor, ~37 m tall) with 15 spiral platforms, 4 side branches, 3 walls, 3 saw blades, 4 buttons, and fast lava (0.55 m/s). Tests all skills learned.
 
 All chambers use the same platform/jump scale, so every platform is reachable with a
 single jump and the space is wide enough for multiple routes. The camera auto-frames

@@ -49,15 +49,23 @@ Top-left shows the current level, elapsed time, buttons pressed, and remaining s
 
 ## Chambers
 
-Each chamber is a tall, wide arena with a zig-zagging main route, side branches, and
-climbable walls — so you have room to pick your own line. The camera auto-frames each
-chamber and you can zoom with the mouse wheel.
+Each chamber is a tall, wide arena built as a **spiralling main route** with **side
+branches** jutting outward and short climbable walls as optional shortcuts — so you have
+real room to pick your own line. The camera auto-frames each chamber and you can zoom
+with the mouse wheel.
 
 | Chamber | Buttons | Saw blades | Approx. height | Lava speed |
 |---------|---------|-----------|----------------|------------|
-| 1 | 2 | — | ~17 m | slow |
-| 2 | 3 | 2 | ~23 m | medium |
-| 3 | 4 | 3 | ~30 m | fast |
+| 1 | 2 | — | ~23 m | slow |
+| 2 | 3 | 2 | ~30 m | medium |
+| 3 | 4 | 3 | ~37 m | fast |
+
+**Movement feel:** the ball rolls with **momentum** — it accelerates as you push and
+coasts to a stop when you let go, so you can build up speed and carry it between
+platforms. Stamina (150) is spent only while climbing.
+
+**Lava** starts just below the arena and rises the whole time, so there's pressure from
+the very first jump.
 
 ## Project layout
 
