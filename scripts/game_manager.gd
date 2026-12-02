@@ -1,320 +1,523 @@
 # game_manager.gd - Main game manager for "The Floor Is Lava"
-# A 3D platforming survival game using CharacterBody3D
+# A 3D platforming survival game.
+#
+# Controls:
+#   WASD / Arrow keys ....... move
+#   Space ................... jump
+#   (while airborne next to a climbable wall) move up/down to climb - drains stamina
 
 extends Node3D
 
-enum GameState {
-	MENU,
-	PLAYING,
-	PAUSED,
-	LEVEL_COMPLETE,
-	GAME_OVER
-}
+# ------------------------------------------------------------------ state
 
-var current_state: int = GameState.MENU
+enum GameState { PLAYING, LEVEL_COMPLETE, GAME_OVER }
+
+var current_state: int = GameState.PLAYING
 var current_level: int = 0
 var total_levels: int = 3
 var transition_timer: float = 0.0
+var message: String = ""
 
-# Game objects
-var player_body: CharacterBody3D = null
-var lava_body: Area3D = null
-var saw_blades: Array = []
+# objects (rebuilt every level)
+var player: CharacterBody3D = null
+var player_mesh: MeshInstance3D = null
+var lava: StaticBody3D = null
+var exit_node: Node3D = null
+var saws: Array = []
 var buttons: Array = []
+var camera: Camera3D = null
 
-# Player state
-var player_stamina: float = 100.0
-var player_stamina_max: float = 100.0
-var player_dead: bool = false
-var player_on_ground: bool = false
-var player_climbing: bool = false
+# gameplay values
+var stamina: float = 100.0
+var stamina_max: float = 100.0
+var climbing: bool = false
+var dead: bool = false
 
-# Level state
-var level_buttons_needed: int = 1
-var level_buttons_pressed: int = 0
-var level_exit_open: bool = false
-var level_timer: float = 0.0
+var buttons_needed: int = 1
+var buttons_pressed: int = 0
+var exit_open: bool = false
+var level_time: float = 0.0
 
-const SPEED: float = 6.0
-const JUMP_VEL: float = 7.0
-const CLIMB_SPEED: float = 3.0
-const DRAIN_RATE: float = 12.0
-const REGEN_RATE: float = 6.0
+# tuning
+const SPEED: float = 7.0
+const JUMP_VELOCITY: float = 9.5
+const GRAVITY: float = 16.0
+const CLIMB_SPEED: float = 3.5
+const CLIMB_DRAIN: float = 18.0
+const CLIMB_REGEN: float = 12.0
+
+# ui
+var hud: Label = null
+var center_msg: Label = null
+
+# ------------------------------------------------------------------ setup
+
+var _dbg_t: float = 0.0
+var _shot_frames: int = -1
 
 func _ready():
 	print("=== The Floor Is Lava - v1.0 ===")
-	Input.add_joy_mapping("default", true)
+	setup_input()
+	setup_environment()
+	setup_ui()
 	load_level(0)
+	if OS.get_cmdline_user_args().has("--shot"):
+		_shot_frames = 0
+
+func setup_input():
+	_add_action("move_left", [KEY_A, KEY_LEFT])
+	_add_action("move_right", [KEY_D, KEY_RIGHT])
+	_add_action("move_forward", [KEY_W, KEY_UP])
+	_add_action("move_back", [KEY_S, KEY_DOWN])
+	_add_action("jump", [KEY_SPACE])
+
+func _add_action(action_name: String, keys: Array):
+	if InputMap.has_action(action_name):
+		InputMap.erase_action(action_name)
+	InputMap.add_action(action_name, 0.2)
+	for k in keys:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = k
+		InputMap.action_add_event(action_name, ev)
+
+func setup_environment():
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.05, 0.06, 0.10)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.6, 0.7)
+	env.ambient_light_energy = 0.9
+	we.environment = env
+	add_child(we)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, -35, 0)
+	sun.shadow_enabled = true
+	add_child(sun)
+
+func setup_ui():
+	var layer := CanvasLayer.new()
+	add_child(layer)
+
+	hud = Label.new()
+	hud.position = Vector2(24, 18)
+	hud.add_theme_font_size_override("font_size", 20)
+	hud.add_theme_color_override("font_color", Color.WHITE)
+	layer.add_child(hud)
+
+	center_msg = Label.new()
+	center_msg.set_anchors_preset(Control.PRESET_CENTER)
+	center_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	center_msg.add_theme_font_size_override("font_size", 40)
+	center_msg.add_theme_color_override("font_color", Color(1, 0.9, 0.4))
+	layer.add_child(center_msg)
+
+# ------------------------------------------------------------------ loop
 
 func _process(delta: float):
+	update_hud()
+	# optional screenshot mode: run with  -- --shot
+	if _shot_frames >= 0:
+		_shot_frames += 1
+		if _shot_frames == 90:
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			img.save_png("/tmp/floor_shot.png")
+			print("[shot] saved /tmp/floor_shot.png")
+			get_tree().quit()
+			return
 	match current_state:
-		GameState.PLAYING:
-			game_update(delta)
 		GameState.GAME_OVER:
 			transition_timer -= delta
-			if transition_timer <= 0: respawn_player()
+			if transition_timer <= 0:
+				respawn_player()
 		GameState.LEVEL_COMPLETE:
 			transition_timer -= delta
-			if transition_timer <= 0: next_level()
+			if transition_timer <= 0:
+				advance_level()
 
-# ==================== GAME LOOP ====================
+func _physics_process(delta: float):
+	if current_state != GameState.PLAYING:
+		return
+	update_game(delta)
+	# optional physics probe: run with  -- --debug-physics
+	if player and OS.get_cmdline_user_args().has("--debug-physics"):
+		_dbg_t += delta
+		if _dbg_t >= 1.0:
+			_dbg_t = 0.0
+			print("[probe] player=%s on_floor=%s lava_y=%.2f stamina=%.0f state=%d" % [
+				str(player.position.snapped(Vector3(0.1, 0.1, 0.1))),
+				str(player.is_on_floor()), lava.position.y, stamina, current_state])
 
-func game_update(delta: float):
-	if not player_body or player_dead: return
-	level_timer += delta
-	
-	# 1. Player input
-	var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	var move_dir := Vector3(input_dir.x, 0, input_dir.y)
-	if move_dir.length() > 0: move_dir = move_dir.normalized()
-	
-	# 2. Ground check
-	var ground_y = get_ground_y(player_body.position)
-	player_on_ground = (player_body.position.y - 0.5) <= (ground_y + 0.15) and player_body.velocity.y <= 0.1
-	
-	# 3. Climb check
-	player_climbing = false
-	if not player_on_ground:
-		for child in get_children():
-			if child is Area3D and child.get_meta("climbable", false):
-				var c = child as Area3D
-				if abs(player_body.position.x - c.position.x) < 1.2 and abs(player_body.position.z - c.position.z) < 1.2:
-					if abs(player_body.position.y - c.position.y) < 2.5:
-						player_climbing = true
-						break
-	
-	# 4. Jump
-	if Input.is_action_just_pressed("ui_up") and player_on_ground:
-		player_body.velocity.y = JUMP_VEL
-		player_on_ground = false
-	
-	# 5. Movement
-	if player_climbing:
-		var climb_input := Input.get_axis("ui_down", "ui_up")
-		player_body.velocity = Vector3(input_dir.x * 2.5, climb_input * CLIMB_SPEED, 0.0)
-		player_stamina -= DRAIN_RATE * delta
-		if player_stamina <= 0:
-			player_stamina = 0
-			player_climbing = false
+func update_game(delta: float):
+	if not player:
+		return
+
+	level_time += delta
+
+	# ---- input
+	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var dir := Vector3(input_dir.x, 0.0, input_dir.y)
+	if dir.length() > 0.0:
+		dir = dir.normalized()
+
+	# ---- gravity
+	if not player.is_on_floor():
+		player.velocity.y -= GRAVITY * delta
+
+	# ---- climbing
+	climbing = false
+	if not player.is_on_floor() and is_near_climbable():
+		climbing = true
+
+	if climbing:
+		var climb_axis := Input.get_axis("move_back", "move_forward")  # forward = up
+		player.velocity = Vector3(dir.x * 2.0, climb_axis * CLIMB_SPEED, dir.z * 2.0)
+		stamina -= CLIMB_DRAIN * delta
+		if stamina <= 0.0:
+			stamina = 0.0
+			climbing = false
+			player.velocity.y = -4.0  # slide down when exhausted
 	else:
-		if move_dir.length() > 0:
-			player_body.velocity.x = move_dir.x * SPEED
-			player_body.velocity.z = move_dir.z * SPEED
+		if dir.length() > 0.0:
+			player.velocity.x = dir.x * SPEED
+			player.velocity.z = dir.z * SPEED
 		else:
-			player_body.velocity.x = move_toward(player_body.velocity.x, 0.0, SPEED * 2)
-			player_body.velocity.z = move_toward(player_body.velocity.z, 0.0, SPEED * 2)
-		if player_stamina < player_stamina_max:
-			player_stamina = min(player_stamina + REGEN_RATE * delta, player_stamina_max)
-	
-	# 6. Lava rise
-	if lava_body:
-		var speed = lava_body.get_meta("rise_speed", 0.3)
-		lava_body.position.y += speed * delta
-	
-	# 7. Hazards
-	for saw in saw_blades:
-		if saw:
-			move_saw(saw, delta)
-			if abs(player_body.position.x - saw.position.x) < 1.0 and abs(player_body.position.y - saw.position.y) < 1.0 and abs(player_body.position.z - saw.position.z) < 1.0:
-				kill_player("hit a saw blade")
-				return
-	
-	# 8. Death checks
-	if player_body.position.y < -20.0:
-		kill_player("fell out of bounds")
+			player.velocity.x = move_toward(player.velocity.x, 0.0, SPEED * 4.0 * delta * 60.0 * 0.05)
+			player.velocity.z = move_toward(player.velocity.z, 0.0, SPEED * 4.0 * delta * 60.0 * 0.05)
+		if stamina < stamina_max:
+			stamina = min(stamina + CLIMB_REGEN * delta, stamina_max)
+
+	# ---- jump
+	if Input.is_action_just_pressed("jump") and player.is_on_floor():
+		player.velocity.y = JUMP_VELOCITY
+
+	# ---- move
+	player.move_and_slide()
+
+	# ---- roll the sphere a little for feel
+	if player_mesh:
+		var flat := Vector3(player.velocity.x, 0.0, player.velocity.z)
+		if flat.length() > 0.2:
+			var axis := Vector3.UP.cross(flat.normalized())
+			player_mesh.rotate(axis, flat.length() * delta / 0.5)
+
+	# ---- camera follow
+	if camera:
+		var target := player.position + Vector3(0.0, 5.5, 13.0)
+		camera.position = camera.position.lerp(target, clamp(delta * 4.0, 0.0, 1.0))
+		camera.look_at(player.position + Vector3(0.0, 3.0, 0.0))
+
+	# ---- rising lava
+	if lava:
+		lava.position.y += lava.get_meta("rise_speed", 0.4) * delta
+
+	# ---- saws
+	for s in saws:
+		move_saw(s, delta)
+		if player.position.distance_to(s.position) < 1.0:
+			kill_player("You were sliced by a saw blade!")
+
+	# ---- death checks
+	if player.position.y < -25.0:
+		kill_player("You fell out of the chamber!")
 		return
-	if lava_body and player_body.position.y < lava_body.position.y + 0.8:
-		kill_player("touched the lava")
+	if lava and player.position.y < lava.position.y + 0.9:
+		kill_player("The lava caught you!")
 		return
-	
-	# 9. Button interaction
-	for btn in buttons:
-		if btn and not btn.get_meta("activated", false):
-			if player_body.position.distance_to(btn.position) < 1.5:
-				btn.set_meta("activated", true)
-				level_buttons_pressed += 1
-				print("Button ", level_buttons_pressed, "/", level_buttons_needed)
-				if level_buttons_pressed >= level_buttons_needed:
-					level_exit_open = true
+
+	# ---- buttons
+	for b in buttons:
+		if not b.get_meta("activated", false):
+			if player.position.distance_to(b.position) < 1.6:
+				b.set_meta("activated", true)
+				b.set_meta("_color", Color(0.2, 1.0, 0.3))
+				_recolor(b, Color(0.2, 1.0, 0.3))
+				buttons_pressed += 1
+				print("Button ", buttons_pressed, "/", buttons_needed)
+				if buttons_pressed >= buttons_needed:
+					exit_open = true
+					if exit_node:
+						_recolor(exit_node, Color(0.2, 1.0, 0.3))
 					print("Exit unlocked!")
-	
-	# 10. Exit check
-	if level_exit_open:
-		var exit_node = get_node_or_null("Exit")
-		if exit_node and player_body.position.distance_to(exit_node.position) < 2.0:
-			current_state = GameState.LEVEL_COMPLETE
-			transition_timer = 1.5
-			print("Level ", current_level + 1, " done in ", snapped(level_timer, 0.1), "s!")
 
-func get_ground_y(pos: Vector3) -> float:
-	var best_y: float = -999.0
+	# ---- exit
+	if exit_open and exit_node:
+		if player.position.distance_to(exit_node.position) < 2.0:
+			complete_level()
+
+func is_near_climbable() -> bool:
 	for child in get_children():
-		if child is Area3D and not child.get_meta("is_lava", false) and not child.get_meta("is_saw", false) and not child.get_meta("is_button", false) and not child.get_meta("is_exit", false) and not child.get_meta("climbable", false):
-			var a = child as Area3D
-			var cy = a.position.y
-			var ch = 0.25
-			if abs(pos.x - a.position.x) < 2.0 and abs(pos.z - a.position.z) < 2.0:
-				if cy + ch > best_y and cy + ch <= pos.y - 0.3:
-					best_y = cy + ch
-	return best_y
+		if child is StaticBody3D and child.get_meta("climbable", false):
+			var dx: float = abs(player.position.x - child.position.x)
+			var dz: float = abs(player.position.z - child.position.z)
+			var dy: float = abs(player.position.y - child.position.y)
+			if dx < 1.4 and dz < 1.4 and dy < 3.0:
+				return true
+	return false
 
-func move_saw(saw: Area3D, delta: float):
-	var t = saw.get_meta("timer", 0.0) + delta * saw.get_meta("speed", 1.0)
+func move_saw(saw: Node3D, delta: float):
+	var t: float = saw.get_meta("timer", 0.0) + delta * saw.get_meta("speed", 1.0)
 	saw.set_meta("timer", t)
-	var r = saw.get_meta("range", 2.0)
-	var origin = saw.get_meta("origin", saw.position)
-	var axis = saw.get_meta("axis", "x")
-	var off = sin(t) * r
-	match axis:
-		"x": saw.position.x = origin.x + off
-		"z": saw.position.z = origin.z + off
-		_ : saw.position.x = origin.x + off
+	var r: float = saw.get_meta("range", 2.0)
+	var origin: Vector3 = saw.get_meta("origin", saw.position)
+	var off: float = sin(t) * r
+	match saw.get_meta("axis", "x"):
+		"z":
+			saw.position.z = origin.z + off
+		"y":
+			saw.position.y = origin.y + off
+		_:
+			saw.position.x = origin.x + off
 
-# ==================== GAME FLOW ====================
+func update_hud():
+	if not hud:
+		return
+	var status := ""
+	match current_state:
+		GameState.GAME_OVER: status = "  <DEAD>"
+		GameState.LEVEL_COMPLETE: status = "  <COMPLETE>"
+	var climb_txt := "CLIMBING" if climbing else "        "
+	hud.text = "Level %d/%d    Time %.1fs    Buttons %d/%d    Stamina %3d%%  %s%s" % [
+		current_level + 1, total_levels, level_time,
+		buttons_pressed, buttons_needed, int(stamina), climb_txt, status
+	]
+	if center_msg:
+		if message != "":
+			center_msg.text = message
+			center_msg.visible = true
+		else:
+			center_msg.visible = false
 
-func kill_player(msg: String):
-	if player_dead: return
-	player_dead = true
-	print("Death: ", msg)
+# ------------------------------------------------------------------ flow
+
+func kill_player(reason: String):
+	if dead:
+		return
+	dead = true
+	print("Death: ", reason)
+	message = reason + "\nRespawning..."
 	current_state = GameState.GAME_OVER
-	transition_timer = 1.0
+	transition_timer = 1.5
 
 func respawn_player():
-	if player_body:
-		player_body.position = Vector3(0, 1, 0)
-		player_body.velocity = Vector3(0, 0, 0)
-	if lava_body:
-		lava_body.position.y = lava_body.get_meta("start_y", -5.0)
-	player_dead = false
-	player_stamina = player_stamina_max
-	level_buttons_pressed = 0
-	level_exit_open = false
-	level_timer = 0.0
+	dead = false
+	message = ""
+	if player:
+		player.position = spawn_point
+		player.velocity = Vector3.ZERO
+	if lava:
+		lava.position.y = lava.get_meta("start_y", -6.0)
+	stamina = stamina_max
+	buttons_pressed = 0
+	exit_open = false
+	level_time = 0.0
+	# reset buttons + exit colour
+	for b in buttons:
+		b.set_meta("activated", false)
+		_recolor(b, Color(1.0, 0.35, 0.2))
+	if exit_node:
+		_recolor(exit_node, Color(0.9, 0.85, 0.3))
 	current_state = GameState.PLAYING
 
-func next_level():
+func complete_level():
+	print("Level ", current_level + 1, " complete in ", snapped(level_time, 0.1), "s!")
+	message = "Chamber %d cleared!" % (current_level + 1)
+	current_state = GameState.LEVEL_COMPLETE
+	transition_timer = 1.6
+
+func advance_level():
+	message = ""
 	current_level += 1
 	if current_level >= total_levels:
-		print("!!! YOU WIN !!!")
+		print("=== YOU ESCAPED ALL CHAMBERS ===")
 		current_level = 0
 	load_level(current_level)
 
-# ==================== LEVEL BUILDING ====================
+# ------------------------------------------------------------------ builders
 
-func make_box(parent: Node3D, size: Vector3):
-	var box = BoxShape3D.new()
+var spawn_point: Vector3 = Vector3.ZERO
+
+func _mat(color: Color, glow: bool = false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	if glow:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = 1.6
+	return m
+
+func _recolor(node: Node3D, color: Color):
+	for c in node.get_children():
+		if c is MeshInstance3D:
+			c.material_override = _mat(color)
+
+func _add_mesh(parent: Node3D, mesh: Mesh, color: Color, glow: bool = false):
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _mat(color, glow)
+	parent.add_child(mi)
+
+func add_platform(name: String, pos: Vector3, size: Vector3, color: Color = Color(0.35, 0.4, 0.5)):
+	var b := StaticBody3D.new()
+	b.name = name
+	b.position = pos
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
 	box.size = size
-	var cs = CollisionShape3D.new()
 	cs.shape = box
-	parent.add_child(cs)
-
-func make_cylinder(parent: Node3D, radius: float, height: float):
-	var cyl = CylinderShape3D.new()
-	cyl.radius = radius
-	cyl.height = height
-	var cs = CollisionShape3D.new()
-	cs.shape = cyl
-	parent.add_child(cs)
-
-func make_sphere(parent: Node3D, radius: float):
-	var sp = SphereShape3D.new()
-	sp.radius = radius
-	var cs = CollisionShape3D.new()
-	cs.shape = sp
-	parent.add_child(cs)
-
-func add_platform(name: String, pos: Vector3, size: Vector3):
-	var a = Area3D.new()
-	a.name = name
-	a.position = pos
-	make_box(a, size)
-	add_child(a)
+	b.add_child(cs)
+	var bm := BoxMesh.new()
+	bm.size = size
+	_add_mesh(b, bm, color)
+	add_child(b)
 
 func add_wall(name: String, pos: Vector3, size: Vector3):
-	var a = Area3D.new()
-	a.name = name
-	a.position = pos
-	make_box(a, size)
-	a.set_meta("climbable", true)
-	add_child(a)
+	var b := StaticBody3D.new()
+	b.name = name
+	b.position = pos
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	b.add_child(cs)
+	var bm := BoxMesh.new()
+	bm.size = size
+	_add_mesh(b, bm, Color(0.6, 0.5, 0.25))
+	b.set_meta("climbable", true)
+	add_child(b)
 
-func add_saw(name: String, pos: Vector3, radius: float, axis: String, range: float, speed: float):
-	var a = Area3D.new()
+func add_saw(name: String, pos: Vector3, radius: float, axis: String, rng: float, speed: float):
+	var a := Area3D.new()
 	a.name = name
 	a.position = pos
-	make_cylinder(a, radius, 0.15)
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = radius
+	cyl.height = 0.2
+	cs.shape = cyl
+	a.add_child(cs)
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = 0.2
+	_add_mesh(a, cm, Color(0.85, 0.85, 0.9))
 	a.set_meta("is_saw", true)
 	a.set_meta("axis", axis)
-	a.set_meta("range", range)
+	a.set_meta("range", rng)
 	a.set_meta("speed", speed)
 	a.set_meta("origin", pos)
 	a.set_meta("timer", 0.0)
 	add_child(a)
-	saw_blades.append(a)
+	saws.append(a)
 
 func add_button(name: String, pos: Vector3):
-	var a = Area3D.new()
+	var a := Area3D.new()
 	a.name = name
 	a.position = pos
-	make_box(a, Vector3(0.6, 0.2, 0.6))
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.8, 0.25, 0.8)
+	cs.shape = box
+	a.add_child(cs)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.8, 0.25, 0.8)
+	_add_mesh(a, bm, Color(1.0, 0.35, 0.2), true)
 	a.set_meta("is_button", true)
 	a.set_meta("activated", false)
 	add_child(a)
 	buttons.append(a)
 
 func add_exit(name: String, pos: Vector3):
-	var a = Area3D.new()
+	var a := Area3D.new()
 	a.name = name
 	a.position = pos
-	make_box(a, Vector3(2.0, 3.0, 0.3))
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.2, 3.5, 0.4)
+	cs.shape = box
+	a.add_child(cs)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(2.2, 3.5, 0.4)
+	_add_mesh(a, bm, Color(0.9, 0.85, 0.3), true)
 	a.set_meta("is_exit", true)
 	add_child(a)
+	exit_node = a
 
 func add_player(pos: Vector3):
-	var b = CharacterBody3D.new()
+	var b := CharacterBody3D.new()
 	b.name = "Player"
 	b.position = pos
-	make_sphere(b, 0.5)
+	var cs := CollisionShape3D.new()
+	var sp := SphereShape3D.new()
+	sp.radius = 0.5
+	cs.shape = sp
+	b.add_child(cs)
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	var mi := MeshInstance3D.new()
+	mi.mesh = sm
+	mi.material_override = _mat(Color(0.25, 0.7, 1.0), true)
+	b.add_child(mi)
+	b.floor_max_angle = deg_to_rad(50)
 	add_child(b)
-	player_body = b
+	player = b
+	player_mesh = mi
 
 func add_lava(start_y: float, speed: float):
-	var a = Area3D.new()
+	var a := StaticBody3D.new()
 	a.name = "Lava"
 	a.position = Vector3(0, start_y, 0)
-	make_box(a, Vector3(40.0, 0.3, 40.0))
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(60, 0.4, 60)
+	cs.shape = box
+	a.add_child(cs)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(60, 0.4, 60)
+	_add_mesh(a, bm, Color(1.0, 0.25, 0.02), true)
 	a.set_meta("is_lava", true)
 	a.set_meta("start_y", start_y)
 	a.set_meta("rise_speed", speed)
 	add_child(a)
-	lava_body = a
+	lava = a
 
 func add_camera(pos: Vector3, target: Vector3):
-	var c = Camera3D.new()
+	var c := Camera3D.new()
 	c.name = "Camera"
 	c.position = pos
-	c.fov = 65.0
+	c.fov = 70.0
 	c.near = 0.1
-	c.far = 100.0
+	c.far = 300.0
 	add_child(c)
 	c.look_at(target)
+	camera = c
 
 func clear_level():
-	player_body = null
-	lava_body = null
-	saw_blades = []
+	player = null
+	player_mesh = null
+	lava = null
+	exit_node = null
+	camera = null
+	saws = []
 	buttons = []
-	player_dead = false
-	player_stamina = player_stamina_max
-	level_buttons_pressed = 0
-	level_exit_open = false
-	level_timer = 0.0
+	dead = false
+	climbing = false
+	stamina = stamina_max
+	buttons_pressed = 0
+	exit_open = false
+	level_time = 0.0
+	message = ""
 	for child in get_children():
+		if child is CanvasLayer or child is WorldEnvironment or child is DirectionalLight3D:
+			continue
 		remove_child(child)
 		child.queue_free()
 
 func load_level(num: int):
-	print("=== Level ", num + 1, " ===")
+	print("=== Loading chamber %d ===" % (num + 1))
 	clear_level()
 	match num:
 		0: build_level_1()
@@ -323,66 +526,87 @@ func load_level(num: int):
 		_: build_level_1()
 	current_state = GameState.PLAYING
 
-# ==================== LEVELS ====================
+# ------------------------------------------------------------------ levels
 
 func build_level_1():
-	level_buttons_needed = 1
-	add_platform("Gnd", Vector3(0, 0, 0), Vector3(8, 0.5, 8))
-	add_platform("Mid", Vector3(0, 3, 0), Vector3(4, 0.3, 4))
-	add_platform("L", Vector3(-3, 5.5, 0), Vector3(2, 0.3, 2))
-	add_platform("R", Vector3(3, 5.5, 2), Vector3(2, 0.3, 2))
-	add_platform("Up", Vector3(0, 8, 0), Vector3(3, 0.3, 3))
-	add_platform("ExitPlat", Vector3(0, 10, 0), Vector3(3, 0.4, 3))
-	add_wall("W1", Vector3(3, 1.5, 3), Vector3(0.3, 3, 2))
-	add_wall("W2", Vector3(-3, 4, 3), Vector3(0.3, 3, 2))
-	add_button("Btn1", Vector3(-3, 6, 0))
-	add_exit("Exit", Vector3(0, 10, 2))
-	add_player(Vector3(0, 1, 0))
-	add_lava(-5.0, 0.3)
-	add_camera(Vector3(0, 8, 12), Vector3(0, 4, 0))
+	buttons_needed = 1
+	spawn_point = Vector3(0, 1.0, 0)
+
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(9, 0.6, 9))
+	add_platform("Mid", Vector3(0, 2.0, 0), Vector3(4, 0.4, 4))
+	add_platform("Left", Vector3(-3.2, 3.6, 0), Vector3(2.4, 0.4, 2.4))
+	add_platform("Right", Vector3(3.2, 3.6, 1.5), Vector3(2.4, 0.4, 2.4))
+	add_platform("Upper", Vector3(0, 5.2, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("ExitPlat", Vector3(0, 6.8, 0), Vector3(3.2, 0.4, 3.2))
+
+	add_wall("WallL", Vector3(-4.6, 1.8, 0), Vector3(0.4, 3.6, 2.4))
+	add_wall("WallR", Vector3(4.6, 1.8, 1.5), Vector3(0.4, 3.6, 2.4))
+
+	add_button("Button1", Vector3(-3.2, 4.1, 0))
+	add_exit("Exit", Vector3(0, 8.2, 0))
+
+	add_player(spawn_point)
+	add_lava(-6.0, 0.35)
+	add_camera(Vector3(0, 7, 11), Vector3(0, 3, 0))
 
 func build_level_2():
-	level_buttons_needed = 2
-	add_platform("Gnd", Vector3(0, 0, 0), Vector3(6, 0.5, 6))
-	add_platform("P1", Vector3(-2, 3, 0), Vector3(2, 0.3, 2))
-	add_platform("P2", Vector3(2, 3, 0), Vector3(2, 0.3, 2))
-	add_platform("P3", Vector3(0, 5, 0), Vector3(3, 0.3, 3))
-	add_platform("P4", Vector3(-4, 7, 0), Vector3(2, 0.3, 2))
-	add_platform("P5", Vector3(4, 7, 0), Vector3(2, 0.3, 2))
-	add_platform("P6", Vector3(0, 9, 0), Vector3(4, 0.3, 4))
-	add_platform("P7", Vector3(-2, 11, 2), Vector3(2, 0.3, 2))
-	add_platform("ExitPlat", Vector3(2, 14, 0), Vector3(3, 0.4, 3))
-	add_wall("W1", Vector3(0, 2, 3), Vector3(0.3, 4, 2))
-	add_wall("W2", Vector3(3, 6, 3), Vector3(0.3, 3, 2))
-	add_wall("W3", Vector3(-3, 8, 3), Vector3(0.3, 3, 2))
-	add_saw("S1", Vector3(0, 5.5, 0), 0.6, "x", 2.0, 1.5)
-	add_button("B1", Vector3(-4, 7.5, 0))
-	add_button("B2", Vector3(4, 7.5, 0))
-	add_exit("Exit", Vector3(2, 14, 2))
-	add_player(Vector3(0, 1, 0))
-	add_lava(-5.0, 0.5)
-	add_camera(Vector3(0, 10, 14), Vector3(0, 6, 0))
+	buttons_needed = 2
+	spawn_point = Vector3(0, 1.0, 0)
+
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(7, 0.6, 7))
+	add_platform("P1", Vector3(-2.5, 2.0, 0), Vector3(2.4, 0.4, 2.4))
+	add_platform("P2", Vector3(2.5, 2.0, 0), Vector3(2.4, 0.4, 2.4))
+	add_platform("P3", Vector3(0, 3.8, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("P4", Vector3(-3.5, 5.4, 0), Vector3(2.2, 0.4, 2.2))
+	add_platform("P5", Vector3(3.5, 5.4, 0), Vector3(2.2, 0.4, 2.2))
+	add_platform("P6", Vector3(0, 7.0, 0), Vector3(3.6, 0.4, 3.6))
+	add_platform("P7", Vector3(-2.0, 8.6, 2.0), Vector3(2.2, 0.4, 2.2))
+	add_platform("ExitPlat", Vector3(0, 10.2, 0), Vector3(3.2, 0.4, 3.2))
+
+	add_wall("W1", Vector3(0, 1.8, 3.0), Vector3(0.4, 3.6, 2.4))
+	add_wall("W2", Vector3(3.0, 5.0, 3.0), Vector3(0.4, 3.6, 2.4))
+	add_wall("W3", Vector3(-3.0, 7.0, 3.0), Vector3(0.4, 3.6, 2.4))
+
+	add_saw("Saw1", Vector3(0, 4.3, 0), 0.7, "x", 2.5, 1.6)
+
+	add_button("Button1", Vector3(-3.5, 5.9, 0))
+	add_button("Button2", Vector3(3.5, 5.9, 0))
+	add_exit("Exit", Vector3(0, 11.6, 0))
+
+	add_player(spawn_point)
+	add_lava(-6.0, 0.55)
+	add_camera(Vector3(0, 8, 13), Vector3(0, 4, 0))
 
 func build_level_3():
-	level_buttons_needed = 3
-	var ps = [Vector3(0, 0, 0), Vector3(0, 3, 0), Vector3(-3, 3, 0), Vector3(3, 3, 0),
-		Vector3(0, 5, 0), Vector3(-3, 7, 2), Vector3(3, 8, -2), Vector3(0, 10, 0),
-		Vector3(-3, 12, 0), Vector3(3, 13, 0), Vector3(0, 15, 0)]
-	var sz = [Vector3(5, 0.5, 5), Vector3(2, 0.3, 2), Vector3(2, 0.3, 2), Vector3(2, 0.3, 2),
-		Vector3(3, 0.3, 3), Vector3(2, 0.3, 2), Vector3(2, 0.3, 2), Vector3(3, 0.3, 3),
-		Vector3(2, 0.3, 2), Vector3(2, 0.3, 2), Vector3(3, 0.3, 3)]
-	for i in range(ps.size()): add_platform("P"+str(i), ps[i], sz[i])
-	add_platform("ExitPlat", Vector3(0, 18, 0), Vector3(3, 0.4, 3))
-	add_wall("W0", Vector3(-2, 2, 3), Vector3(0.3, 4, 3))
-	add_wall("W1", Vector3(2, 6, 3), Vector3(0.3, 4, 3))
-	add_wall("W2", Vector3(-2, 10, 3), Vector3(0.3, 4, 3))
-	add_wall("W3", Vector3(2, 14, 3), Vector3(0.3, 4, 3))
-	add_saw("S1", Vector3(0, 5.5, 0), 0.7, "x", 3.0, 2.0)
-	add_saw("S2", Vector3(0, 11, 0), 0.7, "x", 3.0, 2.0)
-	add_button("B1", Vector3(-3, 7.5, 2))
-	add_button("B2", Vector3(3, 8.5, -2))
-	add_button("B3", Vector3(0, 15.5, 0))
-	add_exit("Exit", Vector3(0, 18, 2))
-	add_player(Vector3(0, 1, 0))
-	add_lava(-5.0, 0.7)
-	add_camera(Vector3(0, 12, 16), Vector3(0, 8, 0))
+	buttons_needed = 3
+	spawn_point = Vector3(0, 1.0, 0)
+
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(6, 0.6, 6))
+	add_platform("P1", Vector3(0, 2.0, 0), Vector3(2.2, 0.4, 2.2))
+	add_platform("P2", Vector3(-3.0, 3.4, 0), Vector3(2.2, 0.4, 2.2))
+	add_platform("P3", Vector3(3.0, 3.4, 0), Vector3(2.2, 0.4, 2.2))
+	add_platform("P4", Vector3(0, 4.8, 0), Vector3(3.0, 0.4, 3.0))
+	add_platform("P5", Vector3(-3.2, 6.4, 1.5), Vector3(2.2, 0.4, 2.2))
+	add_platform("P6", Vector3(3.2, 6.4, -1.5), Vector3(2.2, 0.4, 2.2))
+	add_platform("P7", Vector3(0, 8.0, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("P8", Vector3(-3.2, 9.6, 0), Vector3(2.2, 0.4, 2.2))
+	add_platform("P9", Vector3(3.2, 9.6, 0), Vector3(2.2, 0.4, 2.2))
+	add_platform("P10", Vector3(0, 11.2, 0), Vector3(3.2, 0.4, 3.2))
+	add_platform("ExitPlat", Vector3(0, 12.8, 0), Vector3(3.2, 0.4, 3.2))
+
+	add_wall("W1", Vector3(-2.0, 1.8, 3.0), Vector3(0.4, 3.6, 3.0))
+	add_wall("W2", Vector3(2.0, 5.6, 3.0), Vector3(0.4, 3.6, 3.0))
+	add_wall("W3", Vector3(-2.0, 8.8, 3.0), Vector3(0.4, 3.6, 3.0))
+	add_wall("W4", Vector3(2.0, 11.5, 3.0), Vector3(0.4, 3.6, 3.0))
+
+	add_saw("Saw1", Vector3(0, 5.3, 0), 0.8, "x", 3.0, 2.0)
+	add_saw("Saw2", Vector3(0, 8.5, 0), 0.8, "x", 3.0, 2.0)
+
+	add_button("Button1", Vector3(-3.2, 6.9, 1.5))
+	add_button("Button2", Vector3(3.2, 6.9, -1.5))
+	add_button("Button3", Vector3(0, 11.7, 0))
+	add_exit("Exit", Vector3(0, 14.2, 0))
+
+	add_player(spawn_point)
+	add_lava(-6.0, 0.8)
+	add_camera(Vector3(0, 10, 15), Vector3(0, 5, 0))
