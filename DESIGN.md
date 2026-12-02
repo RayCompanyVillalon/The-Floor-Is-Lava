@@ -126,17 +126,17 @@ The chambers become progressively more challenging. Difficulty increases through
 - Faster-rising lava
 
 **Level 1 - Introduction:**
-Wide chamber (~20 × 20 floor, ~23 m tall) with a spiralling main route, 2 side branches, 2 short climbable walls, 2 buttons, and slow lava (0.30 m/s) starting just below the arena. Teaches basic movement, momentum, the double jump, and button activation with lots of room to explore.
+Tight switchback (~12 × 12 floor, ~13 m tall): twin columns climbed alternately, side branches and a dead end, 3 buttons (one up a climbable wall on a high perch), and slow lava (0.28 m/s). Teaches movement, momentum, the double jump, and wall climbing.
 
 **Level 2 - Hazards:**
-Larger chamber (~18 × 18 floor, ~30 m tall) with 12 spiral platforms, 3 side branches, 3 walls, 2 moving saw blades, 3 buttons, and medium lava (0.45 m/s). Introduces environmental hazards and multi-button puzzles across a longer climb.
+Twin-column lattice (~14 × 14 floor, ~20 m tall): two towers you weave between with bridges, plus a climbable ladder that skips a tier, 3 buttons, 2 moving saw blades, and medium lava (0.42 m/s). Introduces hazards and vertical route choice.
 
 **Level 3 - The Challenge:**
-Tall chamber (~16 × 16 floor, ~37 m tall) with 15 spiral platforms, 4 side branches, 3 walls, 3 saw blades, 4 buttons, and fast lava (0.55 m/s). Tests all skills learned.
+Dense gauntlet (~14 × 14 floor, ~17 m tall): staggered ledges, a dead-end branch and two climb towers leading to buttons, 4 buttons, 3 saw blades, and fast lava (0.5 m/s). Tests all skills.
 
 All chambers use the same platform/jump scale, so every platform is reachable with a
-single jump and the space is wide enough for multiple routes. The camera auto-frames
-each chamber's height and can be zoomed with the mouse wheel.
+single jump, while climbing opens extra routes. The camera auto-frames each chamber's
+height and can be zoomed with the mouse wheel.
 
 ---
 

@@ -49,16 +49,19 @@ Top-left shows the current level, elapsed time, buttons pressed, and remaining s
 
 ## Chambers
 
-Each chamber is a tall, wide arena built as a **spiralling main route** with **side
-branches** jutting outward and short climbable walls as optional shortcuts — so you have
-real room to pick your own line. The camera auto-frames each chamber and you can zoom
-with the mouse wheel.
+Each chamber is a **tight, maze-like** arena with its own character, a main route plus
+**side branches, dead ends, and climbable-wall routes** — so there are several ways to
+reach each button and you have real room to pick your line. The camera auto-frames each
+chamber and you can zoom with the mouse wheel.
 
-| Chamber | Buttons | Saw blades | Approx. height | Lava speed |
-|---------|---------|-----------|----------------|------------|
-| 1 | 2 | — | ~23 m | slow |
-| 2 | 3 | 2 | ~30 m | medium |
-| 3 | 4 | 3 | ~37 m | fast |
+| Chamber | Layout | Buttons | Saw blades | Approx. height |
+|---------|--------|---------|-----------|----------------|
+| 1 | Tight switchback — twin columns + a climb perch | 3 | — | ~13 m |
+| 2 | Twin-column lattice — weave between towers, ladder climb | 3 | 2 | ~20 m |
+| 3 | Gauntlet — staggered ledges, dead end, two climb towers | 4 | 3 | ~17 m |
+
+**Wall climbing** is a real route now — some platforms and buttons are best reached by
+grabbing a wall and climbing it (or serve as a shortcut that skips tiers).
 
 **Movement feel:** the ball rolls with **momentum** — it accelerates as you push and
 coasts to a stop when you let go, so you can build up speed and carry it between
