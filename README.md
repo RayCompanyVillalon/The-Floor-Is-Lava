@@ -28,11 +28,15 @@ godot --path . --editor   # open in the editor (F5 to run)
 |-------|--------|
 | `W A S D` / Arrow keys | Move (relative to the camera) |
 | `Space` | Jump — press again in mid-air to **double jump** |
+| `Shift` | **Dash** — thrust toward wherever the camera is facing |
 | Hold **right mouse button** + drag | Orbit the camera (left / right / up / down) |
 | **Mouse wheel** | Zoom the camera in / out |
 | Move up/down while airborne next to a brown wall | Climb (drains stamina) |
+| `K` | Toggle the on-screen instructions |
+| `Y` | Toggle the **debug menu** |
+| `P` | *(while the debug menu is open)* **skip to the next chamber** |
 
-The HUD shows your remaining jumps, so you always know if a double jump is available.
+The HUD shows your remaining jumps and whether a dash is ready.
 
 ## How to win a chamber
 
@@ -59,14 +63,15 @@ chamber and you can zoom with the mouse wheel.
 | 1 | Tight switchback — twin columns + a climb perch | 3 | — | ~13 m |
 | 2 | Twin-column zig-zag — weave between towers, alcove + climb nook | 3 | 2 | ~20 m |
 | 3 | Expansive multi-lane maze — three interwoven lanes, side routes, two climb nooks | 4 | 3 | ~23 m |
-| 4 | Rising lane maze — ice patches, a bounce wall, two chasers | 4 | 3 | ~21 m |
-| 5 | Wider three-lane maze — more ice, two bounce walls, three chasers | 5 | 4 | ~26 m |
-| 6 | Expansive four-lane maze — lots of ice, three bounce walls, five chasers | 6 | 5 | ~28 m |
+| 4 | Rising lane maze — ice patches, a bounce wall, two cannons | 4 | 3 | ~21 m |
+| 5 | Wider three-lane maze — more ice, two bounce walls, three cannons | 5 | 4 | ~26 m |
+| 6 | Expansive four-lane maze — lots of ice, three bounce walls, four cannons | 6 | 5 | ~28 m |
 
 ## Hazards
 
 - **Saw blades** — patrol back and forth across the platform gaps.
-- **Evil spheres** — red orbs that slowly rise and home in on you. Keep moving up.
+- **Cannons** — turrets mounted on platforms that fire orange balls at you. A hit
+  **knocks you flying** (it doesn't kill directly, but it can launch you into lava or a saw).
 - **Bounce walls** — bright magenta; hit one and you're launched with a big upward pop.
 - **Ice floors** — pale blue platforms with almost no grip; you'll slide and keep rolling.
 

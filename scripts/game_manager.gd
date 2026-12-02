@@ -41,8 +41,12 @@ var level_time: float = 0.0
 var lava_started: bool = false
 var fall_limit: float = -35.0
 var camera_base_distance: float = 10.0
-var enemies: Array = []
+var cannons: Array = []
+var projectiles: Array = []
 var on_ice: bool = false
+var dash_cooldown: float = 0.0
+var show_help: bool = true
+var debug_open: bool = false
 
 # movement tuning
 const SPEED: float = 8.0             # target rolling speed
@@ -54,6 +58,8 @@ const AIR_FRICTION: float = 1.5
 const ICE_ACCEL: float = 8.0         # very little grip on ice
 const ICE_FRICTION: float = 1.2      # almost no friction on ice
 const BOUNCE_POP: float = 9.0        # upward kick when you hit a bounce wall
+const DASH_SPEED: float = 17.0       # Shift dash burst speed (camera-relative)
+const DASH_COOLDOWN: float = 0.7
 const GRAVITY: float = 18.0
 const JUMP_VELOCITY: float = 11.0         # first jump: higher, snappier arc
 const DOUBLE_JUMP_VELOCITY: float = 10.0  # second, mid-air jump
@@ -79,6 +85,7 @@ const PITCH_MAX: float = 1.25
 # ui
 var hud: Label = null
 var center_msg: Label = null
+var debug_label: Label = null
 
 # ------------------------------------------------------------------ setup
 
@@ -111,6 +118,7 @@ func setup_input():
 	_add_action("move_forward", [KEY_W, KEY_UP])
 	_add_action("move_back", [KEY_S, KEY_DOWN])
 	_add_action("jump", [KEY_SPACE])
+	_add_action("dash", [KEY_SHIFT])
 
 func _add_action(action_name: String, keys: Array):
 	if InputMap.has_action(action_name):
@@ -153,6 +161,13 @@ func setup_ui():
 	center_msg.add_theme_font_size_override("font_size", 40)
 	center_msg.add_theme_color_override("font_color", Color(1, 0.9, 0.4))
 	layer.add_child(center_msg)
+
+	debug_label = Label.new()
+	debug_label.position = Vector2(24, 120)
+	debug_label.add_theme_font_size_override("font_size", 18)
+	debug_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
+	debug_label.visible = false
+	layer.add_child(debug_label)
 
 # ------------------------------------------------------------------ loop
 
@@ -206,6 +221,20 @@ func _input(event: InputEvent):
 			camera_distance = clamp(camera_distance - 1.5, 6.0, 46.0)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			camera_distance = clamp(camera_distance + 1.5, 6.0, 46.0)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_K:
+				show_help = not show_help
+			KEY_Y:
+				debug_open = not debug_open
+			KEY_P:
+				if debug_open:
+					skip_level()
+
+func skip_level():
+	current_level = (current_level + 1) % total_levels
+	print("[debug] skipping to chamber ", current_level + 1)
+	load_level(current_level)
 
 # automated check of jump / double-jump / mouse-look:  -- --selftest
 func _press_jump_for_frames(n: int):
@@ -265,6 +294,23 @@ func _run_selftest():
 	Input.parse_input_event(rmb2)
 	await get_tree().process_frame
 	print("[test] released -> right_mouse_held=%s" % str(right_mouse_held))
+
+	# ---- dash test ----
+	player.position = Vector3(0, 0.8, 0)
+	player.velocity = Vector3.ZERO
+	for i in range(3):
+		await get_tree().physics_frame
+	Input.action_press("dash")
+	await get_tree().physics_frame
+	Input.action_release("dash")
+	await get_tree().physics_frame
+	print("[test] dash -> speed=%.1f (expect > 10)" % Vector2(player.velocity.x, player.velocity.z).length())
+
+	# ---- cannon test (if the level has any) ----
+	if cannons.size() > 0:
+		for i in range(240):
+			await get_tree().physics_frame
+		print("[test] cannons=%d -> balls in flight=%d (expect > 0)" % [cannons.size(), projectiles.size()])
 
 	# ---- bounce wall test (if the level has one) ----
 	var bw: Node = null
@@ -364,6 +410,19 @@ func update_game(delta: float):
 			player.velocity.y = max(player.velocity.y, DOUBLE_JUMP_VELOCITY)
 			jumps_used += 1
 
+	# ---- camera-relative dash (Shift): thrust towards where the camera is facing
+	dash_cooldown = max(0.0, dash_cooldown - delta)
+	if Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0:
+		var fwd := Vector3(
+			-sin(camera_yaw) * cos(camera_pitch),
+			-sin(camera_pitch),
+			-cos(camera_yaw) * cos(camera_pitch))
+		fwd.y = max(fwd.y, 0.0)          # never dash straight into the floor
+		if fwd.length() < 0.05:
+			fwd = Vector3(0, 0, -1)
+		player.velocity = fwd.normalized() * DASH_SPEED
+		dash_cooldown = DASH_COOLDOWN
+
 	was_on_floor = on_floor
 
 	# ---- move
@@ -383,18 +442,28 @@ func update_game(delta: float):
 			player.velocity = player.velocity.bounce(nrm)
 			player.velocity.y = max(player.velocity.y, BOUNCE_POP)
 
-	# ---- enemies: creep upward and home in on the player
-	for e in enemies:
-		var chase: float = e.get_meta("chase", 3.0)
-		var rise: float = e.get_meta("rise", 1.5)
-		var to_p: Vector3 = player.position - e.position
-		var flat := Vector3(to_p.x, 0.0, to_p.z)
-		if flat.length() > 0.1:
-			flat = flat.normalized()
-		e.position += Vector3(flat.x * chase, rise, flat.z * chase) * delta
-		if e.position.distance_to(player.position) < 1.3:
-			kill_player("An evil sphere caught you!")
-			return
+	# ---- cannons fire balls at the player; balls knock you away
+	for c in cannons:
+		var t: float = c.get_meta("timer", 0.0) + delta
+		if t >= c.get_meta("interval", 3.0):
+			t = 0.0
+			fire_ball(c)
+		c.set_meta("timer", t)
+	for b in projectiles.duplicate():
+		if not is_instance_valid(b):
+			continue
+		b.position += b.get_meta("vel") * delta
+		var life: float = b.get_meta("life", 0.0) + delta
+		b.set_meta("life", life)
+		if b.position.distance_to(player.position) < 1.2:
+			var pdir: Vector3 = b.get_meta("vel", Vector3.FORWARD).normalized()
+			player.velocity = pdir * 13.0 + Vector3.UP * 6.0
+			projectiles.erase(b)
+			b.queue_free()
+			continue
+		if life > 6.0 or b.position.y < fall_limit:
+			projectiles.erase(b)
+			b.queue_free()
 
 	# ---- roll the sphere a little for feel
 	if player_mesh:
@@ -486,10 +555,22 @@ func update_hud():
 		GameState.LEVEL_COMPLETE: status = "  <COMPLETE>"
 	var climb_txt := "CLIMBING" if climbing else "        "
 	var jumps_left: int = max(0, MAX_JUMPS - jumps_used)
-	hud.text = "Level %d/%d    Time %.1fs    Buttons %d/%d    Stamina %3d%%    Jumps %d    %s%s\nWASD move    Space jump / double-jump    Right-drag look    Scroll zoom" % [
+	var dash_txt := "DASH" if dash_cooldown > 0.0 else "    "
+	hud.text = "Level %d/%d    Time %.1fs    Buttons %d/%d    Stamina %3d%%    Jumps %d    %s  %s%s" % [
 		current_level + 1, total_levels, level_time,
-		buttons_pressed, buttons_needed, int(stamina), jumps_left, climb_txt, status
+		buttons_pressed, buttons_needed, int(stamina), jumps_left, climb_txt, dash_txt, status
 	]
+	if show_help:
+		hud.text += "\nWASD move   Space jump/double-jump   Shift dash   Right-drag look   Scroll zoom   K hide help   Y debug"
+	if debug_label:
+		if debug_open:
+			debug_label.text = ("--- DEBUG MENU (Y to close) ---\n"
+				+ "P : skip to next chamber\n"
+				+ "Current chamber: %d/%d\n" % [current_level + 1, total_levels]
+				+ "Player: %s   FPS: %d" % [str(player.position.snapped(Vector3(0.1, 0.1, 0.1))) if player else "-", Engine.get_frames_per_second()])
+			debug_label.visible = true
+		else:
+			debug_label.visible = false
 	if center_msg:
 		if message != "":
 			center_msg.text = message
@@ -601,24 +682,55 @@ func add_bounce_wall(name: String, pos: Vector3, size: Vector3):
 	b.set_meta("bouncy", true)
 	add_child(b)
 
-func add_enemy(name: String, pos: Vector3, chase: float, rise: float):
-	var a := Area3D.new()
-	a.name = name
-	a.position = pos
+func add_cannon(name: String, pos: Vector3, interval: float, speed: float):
+	var n := Node3D.new()
+	n.name = name
+	n.position = pos
+	var base := MeshInstance3D.new()
+	var bm := CylinderMesh.new()
+	bm.top_radius = 0.45
+	bm.bottom_radius = 0.62
+	bm.height = 0.8
+	base.mesh = bm
+	base.material_override = _mat(Color(0.25, 0.27, 0.32))
+	n.add_child(base)
+	var barrel := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.16
+	cm.bottom_radius = 0.22
+	cm.height = 1.3
+	barrel.mesh = cm
+	barrel.rotation_degrees = Vector3(90, 0, 0)
+	barrel.position = Vector3(0, 0.3, 0.55)
+	barrel.material_override = _mat(Color(0.95, 0.35, 0.15), true)
+	n.add_child(barrel)
+	n.set_meta("is_cannon", true)
+	n.set_meta("interval", interval)
+	n.set_meta("speed", speed)
+	n.set_meta("timer", 0.0)
+	add_child(n)
+	cannons.append(n)
+
+func fire_ball(c: Node3D):
+	var from: Vector3 = c.position + Vector3(0, 0.5, 0)
+	var to: Vector3 = player.position + Vector3(0, 0.4, 0)
+	var dir: Vector3 = (to - from).normalized()
+	var b := Area3D.new()
+	b.name = "Ball"
+	b.position = from
 	var cs := CollisionShape3D.new()
 	var sp := SphereShape3D.new()
-	sp.radius = 0.6
+	sp.radius = 0.35
 	cs.shape = sp
-	a.add_child(cs)
+	b.add_child(cs)
 	var sm := SphereMesh.new()
-	sm.radius = 0.6
-	sm.height = 1.2
-	_add_mesh(a, sm, Color(1.0, 0.15, 0.15), true)
-	a.set_meta("is_enemy", true)
-	a.set_meta("chase", chase)
-	a.set_meta("rise", rise)
-	add_child(a)
-	enemies.append(a)
+	sm.radius = 0.35
+	sm.height = 0.7
+	_add_mesh(b, sm, Color(1.0, 0.55, 0.1), true)
+	b.set_meta("vel", dir * c.get_meta("speed", 12.0))
+	b.set_meta("life", 0.0)
+	add_child(b)
+	projectiles.append(b)
 
 func add_wall(name: String, pos: Vector3, size: Vector3):
 	var b := StaticBody3D.new()
@@ -751,7 +863,8 @@ func clear_level():
 	camera = null
 	saws = []
 	buttons = []
-	enemies = []
+	cannons = []
+	projectiles = []
 	on_ice = false
 	dead = false
 	climbing = false
@@ -939,6 +1052,7 @@ func build_level_3():
 	add_player(spawn_point)
 	add_lava(-8.0, 0.75)
 	add_camera(Vector3(0, 14, 22), Vector3(0, 12, 0))
+
 func build_level_4():
 	buttons_needed = 4
 	spawn_point = Vector3(0, 1.0, 0)
@@ -947,7 +1061,7 @@ func build_level_4():
 	camera_distance = camera_base_distance
 	camera_pitch = 0.45
 
-	# --- LEVEL 4: rising lane maze, ice patches, a bounce wall, two chasers ---
+	# --- LEVEL 4: rising lane maze, ice patches, a bounce wall, two cannons ---
 	add_platform("Ground", Vector3(0, 0, 0), Vector3(16, 0.4, 16))
 	add_platform("L0_0", Vector3(-5, 2.2, -4), Vector3(3.2, 0.4, 3.2))
 	add_platform("L1_0", Vector3(0, 2.2, 4), Vector3(3.2, 0.4, 3.2))
@@ -992,9 +1106,9 @@ func build_level_4():
 	# --- bounce walls (hit them to launch) ---
 	add_bounce_wall("Bounce1", Vector3(0, 3.5, 2.0), Vector3(4.0, 5.0, 0.6))
 
-	# --- evil spheres (rise up and chase you) ---
-	add_enemy("Enemy1", Vector3(-4, -3, 0), 2.6, 0.9)
-	add_enemy("Enemy2", Vector3(4, -3, 0), 2.6, 0.9)
+	# --- cannons (fire bouncing balls at you) ---
+	add_cannon("Cannon1", Vector3(0, 7.3, -4), 3.6, 11.0)
+	add_cannon("Cannon2", Vector3(5, 11.7, 0), 3.4, 11.0)
 
 	# --- saw blades ---
 	add_saw("Saw1", Vector3(0, 4.0, 2.0), 0.7, "x", 2.6, 1.8)
@@ -1020,7 +1134,7 @@ func build_level_5():
 	camera_distance = camera_base_distance
 	camera_pitch = 0.45
 
-	# --- LEVEL 5: wider three-lane maze, more ice, two bounce walls, three chasers ---
+	# --- LEVEL 5: wider three-lane maze, more ice, two bounce walls, three cannons ---
 	add_platform("Ground", Vector3(0, 0, 0), Vector3(18, 0.4, 18))
 	add_platform("L0_0", Vector3(-6, 2.2, -4), Vector3(3.3, 0.4, 3.3))
 	add_platform("L1_0", Vector3(0, 2.2, 4), Vector3(3.3, 0.4, 3.3))
@@ -1076,10 +1190,10 @@ func build_level_5():
 	add_bounce_wall("Bounce1", Vector3(0, 4.5, 2.0), Vector3(5.0, 5.5, 0.6))
 	add_bounce_wall("Bounce2", Vector3(-6, 12.0, 2.0), Vector3(4.0, 5.0, 0.6))
 
-	# --- evil spheres (rise up and chase you) ---
-	add_enemy("Enemy1", Vector3(-5, -3, 0), 3.0, 1.1)
-	add_enemy("Enemy2", Vector3(5, -3, 0), 3.0, 1.1)
-	add_enemy("Enemy3", Vector3(0, -3, 3), 3.0, 1.1)
+	# --- cannons (fire bouncing balls at you) ---
+	add_cannon("Cannon1", Vector3(-6, 9.5, 0), 3.3, 12.0)
+	add_cannon("Cannon2", Vector3(0, 13.9, 0), 3.1, 12.0)
+	add_cannon("Cannon3", Vector3(6, 20.5, 0), 2.9, 12.0)
 
 	# --- saw blades ---
 	add_saw("Saw1", Vector3(0, 4.0, 2.0), 0.8, "x", 3.0, 2.0)
@@ -1107,7 +1221,7 @@ func build_level_6():
 	camera_distance = camera_base_distance
 	camera_pitch = 0.45
 
-	# --- LEVEL 6: expansive four-lane maze, lots of ice, three bounce walls, five chasers ---
+	# --- LEVEL 6: expansive four-lane maze, lots of ice, three bounce walls, four cannons ---
 	add_platform("Ground", Vector3(0, 0, 0), Vector3(22, 0.4, 22))
 	add_platform("L0_0", Vector3(-9, 2.2, -4), Vector3(3.2, 0.4, 3.2))
 	add_platform("L1_0", Vector3(-3, 2.2, 4), Vector3(3.2, 0.4, 3.2))
@@ -1178,12 +1292,11 @@ func build_level_6():
 	add_bounce_wall("Bounce2", Vector3(-9, 12.0, 2.0), Vector3(5.0, 5.5, 0.6))
 	add_bounce_wall("Bounce3", Vector3(9, 18.0, 2.0), Vector3(5.0, 5.5, 0.6))
 
-	# --- evil spheres (rise up and chase you) ---
-	add_enemy("Enemy1", Vector3(-7, -3, 0), 3.2, 1.3)
-	add_enemy("Enemy2", Vector3(7, -3, 0), 3.2, 1.3)
-	add_enemy("Enemy3", Vector3(-3, -3, 5), 3.0, 1.3)
-	add_enemy("Enemy4", Vector3(3, -3, -5), 3.0, 1.3)
-	add_enemy("Enemy5", Vector3(0, -3, 0), 3.4, 1.3)
+	# --- cannons (fire bouncing balls at you) ---
+	add_cannon("Cannon1", Vector3(-9, 7.3, 4), 3.0, 13.0)
+	add_cannon("Cannon2", Vector3(-3, 11.7, 4), 2.8, 13.0)
+	add_cannon("Cannon3", Vector3(3, 16.1, 0), 2.7, 13.0)
+	add_cannon("Cannon4", Vector3(9, 22.7, 4), 2.6, 13.0)
 
 	# --- saw blades ---
 	add_saw("Saw1", Vector3(0, 4.0, 2.0), 0.8, "x", 3.4, 2.2)
