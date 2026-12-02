@@ -84,7 +84,7 @@ Rising lava is the primary environmental threat.
 ### 3.4 Environmental Hazards
 
 **Moving Platforms**
-- Amber platforms that slide back and forth (or up and down)
+- Amber platforms that slide back and forth (or up and down), each with an explicit travel distance
 - Carry the player across gaps and up shafts while they stand on them
 - Add timing and route-planning to traversal
 

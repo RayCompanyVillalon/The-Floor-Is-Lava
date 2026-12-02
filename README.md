@@ -69,8 +69,9 @@ chamber and you can zoom with the mouse wheel.
 
 ## Hazards & mechanics
 
-- **Moving platforms** — amber platforms that slide back and forth (or up and down). Ride
-  them across gaps and up shafts; they carry you as you stand on them.
+- **Moving platforms** — amber platforms that slide back and forth (or up and down), each
+  with its own **travel distance**. Ride them across gaps and up shafts; they carry you as
+  you stand on them.
 - **Cannons** — turrets mounted on platforms that fire orange balls at you. A hit
   **knocks you flying** (it doesn't kill directly, but it can launch you into lava or off a ledge).
   Balls are **stopped by platforms and walls** rather than passing through them.

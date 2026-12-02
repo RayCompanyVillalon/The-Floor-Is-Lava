@@ -392,11 +392,13 @@ func _run_selftest():
 	# ---- moving platform test (if the level has one) ----
 	if moving_platforms.size() > 0:
 		var mp0: Node3D = moving_platforms[0]
-		var mp0_start: Vector3 = mp0.position
-		for i in range(30):
+		var mp_origin: Vector3 = mp0.get_meta("mp_origin", mp0.position)
+		var mp_dist: float = mp0.get_meta("mp_dist", 0.0)
+		var peak_off: float = 0.0
+		for i in range(150):
 			await get_tree().physics_frame
-		var moved: float = (mp0.position - mp0_start).length()
-		print("[test] moving platform -> moved %.2f m (expect > 0)" % moved)
+			peak_off = max(peak_off, (mp0.position - mp_origin).length())
+		print("[test] moving platform dist=%.1f -> peak offset %.2f (expect ~%.1f)" % [mp_dist, peak_off, mp_dist * 0.5])
 
 	# ---- bounce pad test (if the level has one) ----
 	var bp: Node = null
@@ -588,12 +590,13 @@ func update_game(delta: float):
 		lava.position.y += lava.get_meta("rise_speed", 0.4) * delta
 
 	# ---- moving platforms (ride them across gaps)
+	# each platform travels `mp_dist` metres total, centred on its origin
 	for mp in moving_platforms:
 		var mt: float = mp.get_meta("mp_timer", 0.0) + delta * mp.get_meta("mp_speed", 1.0)
 		mp.set_meta("mp_timer", mt)
 		var mo: Vector3 = mp.get_meta("mp_origin", mp.position)
-		var mr: float = mp.get_meta("mp_range", 3.0)
-		var moff: float = sin(mt) * mr
+		var mdist: float = mp.get_meta("mp_dist", 4.0)
+		var moff: float = sin(mt) * (mdist * 0.5)
 		match mp.get_meta("mp_axis", "x"):
 			"z":
 				mp.position = Vector3(mo.x, mo.y, mo.z + moff)
@@ -900,7 +903,7 @@ func add_wall(name: String, pos: Vector3, size: Vector3):
 	b.set_meta("half_height", size.y * 0.5)
 	add_child(b)
 
-func add_moving_platform(name: String, pos: Vector3, size: Vector3, axis: String, rng: float, speed: float):
+func add_moving_platform(name: String, pos: Vector3, size: Vector3, axis: String, dist: float, speed: float):
 	var b := AnimatableBody3D.new()
 	b.name = name
 	b.position = pos
@@ -914,7 +917,7 @@ func add_moving_platform(name: String, pos: Vector3, size: Vector3, axis: String
 	bm.size = size
 	_add_mesh(b, bm, Color(0.95, 0.72, 0.2))  # amber
 	b.set_meta("mp_axis", axis)
-	b.set_meta("mp_range", rng)
+	b.set_meta("mp_dist", dist)     # total travel distance in metres
 	b.set_meta("mp_speed", speed)
 	b.set_meta("mp_origin", pos)
 	b.set_meta("mp_timer", 0.0)
@@ -1080,7 +1083,7 @@ func build_level_1():
 	# --- climbable walls ---
 	add_wall("Wall1", Vector3(-6, 6.6, 1.8), Vector3(2.6, 4.4, 0.4))
 
-	add_moving_platform("Move1", Vector3(0, 3.0, 0), Vector3(3.0, 0.4, 3.0), "z", 2.0, 1.5)
+	add_moving_platform("Move1", Vector3(0, 3.0, 0), Vector3(3.0, 0.4, 3.0), "z", 5.0, 1.5)
 
 	# --- buttons + exit ---
 	add_button("Button_LB", Vector3(0, 4.7, -4))
@@ -1127,8 +1130,8 @@ func build_level_2():
 	add_wall("Wall1", Vector3(-8, 8.8, 2.2), Vector3(2.6, 4.6, 0.4))
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(0.0, 5.5, 0.0), Vector3(3.0, 0.4, 3.0), "x", 2.4, 1.8)
-	add_moving_platform("Move2", Vector3(0.0, 16.1, 0.0), Vector3(3.0, 0.4, 3.0), "x", 2.4, 2.0)
+	add_moving_platform("Move1", Vector3(0.0, 5.5, 0.0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 1.8)
+	add_moving_platform("Move2", Vector3(0.0, 16.1, 0.0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
 
 	# --- buttons + exit ---
 	add_button("Button_Lc", Vector3(-4, 6.9, 2))
@@ -1193,9 +1196,9 @@ func build_level_3():
 	add_wall("Wall2", Vector3(11, 13.5, 6.0), Vector3(2.6, 4.6, 0.4))
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(0.0, 5.5, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.0)
-	add_moving_platform("Move2", Vector3(0.0, 11.6, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.2)
-	add_moving_platform("Move3", Vector3(0.0, 17.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.4)
+	add_moving_platform("Move1", Vector3(0.0, 5.5, 0.0), Vector3(3.0, 0.4, 3.0), "x", 8.0, 2.0)
+	add_moving_platform("Move2", Vector3(0.0, 11.6, 0.0), Vector3(3.0, 0.4, 3.0), "x", 8.0, 2.2)
+	add_moving_platform("Move3", Vector3(0.0, 17.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 8.0, 2.4)
 
 	# --- buttons + exit ---
 	add_button("Button_SideA", Vector3(-11, 6.9, 0))
@@ -1259,8 +1262,8 @@ func build_level_6():
 	add_cannon("Cannon2", Vector3(3, 16.1, -3), 3.4, 11.0)
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(0.0, 4.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 2.4, 1.8)
-	add_moving_platform("Move2", Vector3(-3.0, 12.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 2.4, 2.0)
+	add_moving_platform("Move1", Vector3(0.0, 4.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 5.0, 1.8)
+	add_moving_platform("Move2", Vector3(-3.0, 12.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 5.0, 2.0)
 
 	# --- buttons + exit ---
 	add_button("Button_SL2", Vector3(-8, 6.9, 0))
@@ -1352,9 +1355,9 @@ func build_level_5():
 	add_cannon("Cannon3", Vector3(-6, 16.1, -6), 2.9, 12.0)
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(0.0, 4.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.0)
-	add_moving_platform("Move2", Vector3(-6.0, 10.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.2)
-	add_moving_platform("Move3", Vector3(6.0, 15.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 3.0, 2.4)
+	add_moving_platform("Move1", Vector3(0.0, 4.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 7.0, 2.0)
+	add_moving_platform("Move2", Vector3(-6.0, 10.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 7.0, 2.2)
+	add_moving_platform("Move3", Vector3(6.0, 15.0, 0.0), Vector3(3.0, 0.4, 3.0), "x", 7.0, 2.4)
 
 	# --- buttons + exit ---
 	add_button("Button_SL2", Vector3(-11, 6.9, 0))
@@ -1418,8 +1421,8 @@ func build_level_4():
 	add_cannon("Cannon4", Vector3(2.82, 29.3, 6.41), 3.0, 13.0)
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(-5.52, 11.6, 4.3), Vector3(3.0, 0.4, 3.0), "x", 2.2, 2.2)
-	add_moving_platform("Move2", Vector3(5.34, 22.6, -4.53), Vector3(3.0, 0.4, 3.0), "x", 2.2, 2.4)
+	add_moving_platform("Move1", Vector3(-5.52, 11.6, 4.3), Vector3(3.0, 0.4, 3.0), "x", 3.5, 2.2)
+	add_moving_platform("Move2", Vector3(5.34, 22.6, -4.53), Vector3(3.0, 0.4, 3.0), "x", 3.5, 2.4)
 
 	# --- buttons + exit ---
 	add_button("Button_BS2", Vector3(3.9, 6.9, 11.35))
