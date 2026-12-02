@@ -1,0 +1,211 @@
+# Game Design Document (DESIGN.md)
+
+## The Floor Is Lava - A 3D Platforming Survival Game
+
+---
+
+## 1. Game Overview
+
+The game is a 3D platforming and survival game in which the player must escape a series of vertical test chambers while avoiding rising lava.
+
+The player controls a spherical character trapped inside a mysterious testing facility operated by an unknown organization.
+
+Each chamber contains platforms, climbable walls, obstacles, interactive buttons, and an exit gate. The player must explore the environment, find the correct route, activate mechanisms, and reach the exit before the rising lava catches them.
+
+The main gameplay focuses on:
+- 3D movement and platforming
+- Vertical level navigation
+- Stamina management
+- Environmental hazard avoidance
+- Puzzle solving
+- Time-based survival
+
+---
+
+## 2. Core Game Loop
+
+The main gameplay loop follows these steps:
+
+1. **Enter the Chamber:** The player starts inside a new test chamber.
+2. **Analyse the Environment:** The player examines the room to identify platforms, climbing routes, hazards, buttons, and the exit.
+3. **Navigate the Environment:** The player runs, jumps, and climbs through the chamber.
+4. **Manage Stamina:** The player must monitor stamina while climbing. Running and jumping allow the player to navigate without consuming climbing stamina.
+5. **Avoid Hazards:** The player must avoid moving saw blades, dangerous obstacles, and other environmental threats.
+6. **Activate Mechanisms:** The player locates and activates buttons or control panels to unlock the exit gate.
+7. **Escape:** The player reaches the exit before the rising lava catches them.
+8. **Progress:** After completing a chamber, the player advances to the next, more challenging chamber.
+
+This gameplay loop repeats throughout the game, with each chamber introducing new challenges.
+
+---
+
+## 3. Game Mechanics
+
+### 3.1 Player Movement
+
+The player controls a spherical character in a fully 3D environment.
+
+The movement system includes the following abilities:
+
+**Running**
+- Allows the player to move around the chamber
+- Used for travelling between platforms and avoiding hazards
+- Does not consume stamina
+
+**Jumping**
+- Allows the player to jump over gaps and obstacles
+- Used to reach elevated platforms
+- Essential for navigating the vertical level design
+
+**Climbing**
+- Allows the player to climb designated walls and ledges
+- Provides access to higher platforms and alternative routes
+- Consumes stamina while climbing
+- Requires players to plan their climbing routes carefully
+
+### 3.2 Stamina System
+
+Stamina is a limited resource primarily used for climbing.
+
+- Stamina decreases while the player is climbing
+- Players must manage their stamina to avoid becoming unable to continue climbing
+- Stamina regenerates when not climbing
+- Players should be encouraged to find platforms where they can safely stop and plan their next move
+
+### 3.3 Rising Lava System
+
+Rising lava is the primary environmental threat.
+
+- Lava begins rising as the player progresses through a chamber
+- The lava continuously reduces the safe area available to the player
+- Players must keep moving upwards to avoid being caught
+- Touching the lava results in the player's death and restarts the attempt
+
+### 3.4 Environmental Hazards
+
+**Moving Saw Blades**
+- Oscillating obstacles positioned throughout the chamber
+- Kill the player upon contact
+- Require careful timing and movement to avoid
+
+**Platforms and Ledges**
+- Provide surfaces for jumping and climbing
+- Form the main vertical navigation routes
+- Arranged to create multiple possible paths through a chamber
+
+**Interactive Buttons and Control Panels**
+- Placed throughout the environment
+- Must be activated to unlock the chamber's exit gate
+- Encourage exploration and require players to reach specific locations before escaping
+
+---
+
+## 4. Game Structure and Level Design
+
+The game consists of multiple vertical test chambers. Each chamber is designed as a self-contained platforming challenge.
+
+### Level Structure
+
+Each chamber contains:
+- A starting position where the player spawns
+- Multiple platforms and climbable surfaces
+- Vertical routes leading towards the top of the chamber
+- Environmental hazards such as moving saw blades
+- At least one interactive button or control panel
+- An exit gate that remains locked until the required mechanism is activated
+- Rising lava that threatens the player from below
+
+### Difficulty Progression
+
+The chambers become progressively more challenging. Difficulty increases through:
+- More complicated platform arrangements
+- Longer climbing sections
+- Increased stamina requirements
+- Additional moving hazards
+- More complicated button and exit mechanisms
+- Faster-rising lava
+
+**Level 1 - Introduction:**
+Simple chamber with 6 platforms, 2 climbable walls, 1 button, and slow lava (0.3 m/s). Teaches basic movement, jumping, and button activation.
+
+**Level 2 - Hazards:**
+Medium chamber with 9 platforms, 3 walls, 1 moving saw blade, 2 buttons (must press both!), and medium lava (0.5 m/s). Introduces environmental hazards and multi-button puzzles.
+
+**Level 3 - The Challenge:**
+Tall chamber with 12 platforms, 4 walls, 2 saw blades, 3 buttons, and fast lava (0.7 m/s). Tests all skills learned.
+
+---
+
+## 5. Setting and Story
+
+### Setting
+
+The game takes place inside a mysterious enclosed testing facility. The facility contains multiple vertical chambers designed to test the player's movement, survival, and problem-solving abilities.
+
+The player does not initially know:
+- Who created the facility
+- Why they have been placed inside it
+- What awaits them at the end
+
+### Main Character
+
+The player controls a spherical character. The character must use movement, jumping, and climbing abilities to navigate the testing facility and escape.
+
+### Main Objective
+
+The ultimate objective is to survive every test chamber and escape the facility.
+
+---
+
+## 6. Technology
+
+Built with **Godot Engine 4.7.2** using GDScript.
+
+The game uses Godot's 3D physics system with:
+- `CharacterBody3D` for the spherical player character
+- `Area3D` with `CollisionShape3D` for platforms, walls, and hazards
+- `Camera3D` for third-person perspective
+- `BoxShape3D`, `SphereShape3D`, `CylinderShape3D` for collision geometry
+- Custom GDScript for game logic, input handling, level data, and state management
+
+---
+
+## 7. Important Information for Development
+
+These are the main systems an AI game-development assistant should understand when helping build the game:
+
+| System | Purpose |
+|--------|---------|
+| Player Controller | Controls the spherical character in 3D |
+| Movement System | Handles running and movement |
+| Jump System | Handles jumping and landing |
+| Climbing System | Allows climbing on designated surfaces using stamina |
+| Stamina System | Tracks and manages climbing energy |
+| Lava System | Controls the continuously rising lava |
+| Hazard System | Handles moving saw blades and other obstacles |
+| Interaction System | Allows players to activate buttons and control panels |
+| Door System | Controls locked and unlocked exit gates |
+| Level System | Loads and manages individual test chambers |
+| Death/Restart System | Handles player death and restarting a chamber |
+
+---
+
+## 8. Initial Paper Prototype
+
+### Prototype Concept
+
+The initial paper prototype was inspired by the board game Snakes and Ladders. Instead of using a fully 3D environment, the prototype uses a grid-based board to represent the test chamber. Each grid space represents a position the player can occupy.
+
+### Prototype Rules
+- All players begin at the START position
+- Players roll a six-sided dice to determine how many spaces they can move
+- Players can move horizontally or vertically: up, down, left, or right
+- Certain spaces contain obstacles that prevent movement or apply special effects
+- After all players have completed their turns, the lava rises by one row
+- Players caught by the lava lose their current life
+
+### Prototype Objective
+
+The prototype tested: movement through limited space, obstacle placement, route selection, the pressure created by rising lava, and the overall objective of reaching an exit before being caught.
+
+The final game expands this concept into a fully 3D platforming experience with real-time movement instead of dice-based grid movement.

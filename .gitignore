@@ -1,0 +1,15 @@
+# Godot editor cache
+.godot/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor backups
+*~
+*.bak
+*.orig
+*.old
+
+# Import
+*.import

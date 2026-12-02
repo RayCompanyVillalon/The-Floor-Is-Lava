@@ -1,0 +1,7 @@
+; Engine configuration for "The Floor Is Lava"
+config_version=4
+
+[application]
+config/name="The Floor Is Lava"
+config/description="A 3D platforming and survival game - escape the rising lava!"
+run/main_scene="res://scenes/main.tscn"
