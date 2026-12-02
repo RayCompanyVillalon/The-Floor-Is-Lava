@@ -86,11 +86,17 @@ const PITCH_MAX: float = 1.25
 var hud: Label = null
 var center_msg: Label = null
 var debug_label: Label = null
+var death_label: Label = null
+var death_overlay: ColorRect = null
+var death_sfx: AudioStreamPlayer = null
+var souls_font: Font = null
+var death_fade: float = 0.0
 
 # ------------------------------------------------------------------ setup
 
 var _dbg_t: float = 0.0
 var _shot_frames: int = -1
+var _dieshot: bool = false
 
 func _ready():
 	print("=== The Floor Is Lava - v1.0 ===")
@@ -107,6 +113,9 @@ func _ready():
 			start_level = int(a.substr(8))
 		elif a == "--shot":
 			_shot_frames = 0
+		elif a == "--dieshot":
+			_shot_frames = 0
+			_dieshot = true
 	current_level = start_level
 	load_level(start_level)
 	if args.has("--selftest"):
@@ -149,6 +158,40 @@ func setup_ui():
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
+	# load the death font + sfx if present (original OFL font & synthesized sound)
+	if ResourceLoader.exists("res://assets/fonts/Cinzel.ttf"):
+		souls_font = load("res://assets/fonts/Cinzel.ttf")
+
+	# full-screen darkening overlay for the death screen
+	death_overlay = ColorRect.new()
+	death_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	death_overlay.color = Color(0, 0, 0, 0)
+	death_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(death_overlay)
+
+	# "YOU DIED" title
+	death_label = Label.new()
+	death_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	death_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	death_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	death_label.add_theme_font_size_override("font_size", 110)
+	death_label.add_theme_color_override("font_color", Color(0.66, 0.05, 0.05))
+	death_label.add_theme_constant_override("outline_size", 10)
+	death_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	death_label.add_theme_constant_override("shadow_offset_x", 0)
+	death_label.text = "YOU DIED"
+	death_label.visible = false
+	death_label.modulate = Color(1, 1, 1, 0)
+	if souls_font:
+		death_label.add_theme_font_override("font", souls_font)
+	layer.add_child(death_label)
+
+	death_sfx = AudioStreamPlayer.new()
+	if ResourceLoader.exists("res://assets/audio/you_died.wav"):
+		death_sfx.stream = load("res://assets/audio/you_died.wav")
+	death_sfx.volume_db = -3.0
+	add_child(death_sfx)
+
 	hud = Label.new()
 	hud.position = Vector2(24, 18)
 	hud.add_theme_font_size_override("font_size", 20)
@@ -176,7 +219,9 @@ func _process(delta: float):
 	# optional screenshot mode: run with  -- --shot
 	if _shot_frames >= 0:
 		_shot_frames += 1
-		if _shot_frames == 90:
+		if _dieshot and _shot_frames == 20:
+			kill_player("debug")
+		if _shot_frames == 110:
 			await RenderingServer.frame_post_draw
 			var img := get_viewport().get_texture().get_image()
 			var shot_path := "/tmp/floor_shot_%d.png" % (current_level + 1)
@@ -186,8 +231,14 @@ func _process(delta: float):
 			return
 	match current_state:
 		GameState.GAME_OVER:
+			death_fade = min(1.0, death_fade + delta / 1.5)
+			if death_overlay:
+				death_overlay.color = Color(0, 0, 0, 0.62 * death_fade)
+			if death_label:
+				death_label.modulate = Color(1, 1, 1, death_fade)
 			transition_timer -= delta
 			if transition_timer <= 0:
+				hide_death_screen()
 				respawn_player()
 		GameState.LEVEL_COMPLETE:
 			transition_timer -= delta
@@ -561,6 +612,8 @@ func move_saw(saw: Node3D, delta: float):
 func update_hud():
 	if not hud:
 		return
+	var dying := current_state == GameState.GAME_OVER
+	hud.visible = not dying
 	var status := ""
 	match current_state:
 		GameState.GAME_OVER: status = "  <DEAD>"
@@ -584,7 +637,7 @@ func update_hud():
 		else:
 			debug_label.visible = false
 	if center_msg:
-		if message != "":
+		if message != "" and not dying:
 			center_msg.text = message
 			center_msg.visible = true
 		else:
@@ -597,9 +650,23 @@ func kill_player(reason: String):
 		return
 	dead = true
 	print("Death: ", reason)
-	message = reason + "\nRespawning..."
+	message = ""                       # the death screen replaces the text message
+	death_fade = 0.0
+	if death_label:
+		death_label.visible = true
+		death_label.modulate = Color(1, 1, 1, 0)
+	if death_sfx:
+		death_sfx.play()
 	current_state = GameState.GAME_OVER
-	transition_timer = 1.5
+	transition_timer = 2.8
+
+func hide_death_screen():
+	death_fade = 0.0
+	if death_label:
+		death_label.visible = false
+		death_label.modulate = Color(1, 1, 1, 0)
+	if death_overlay:
+		death_overlay.color = Color(0, 0, 0, 0)
 
 func respawn_player():
 	dead = false
@@ -892,6 +959,7 @@ func clear_level():
 	right_mouse_held = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	message = ""
+	hide_death_screen()
 	for child in get_children():
 		if child is CanvasLayer or child is WorldEnvironment or child is DirectionalLight3D:
 			continue

@@ -100,3 +100,18 @@ DESIGN.md            Game design document
 
 Levels are built procedurally at runtime, so they're easy to tweak — see
 `build_level_1/2/3()` in `scripts/game_manager.gd`.
+
+## Death screen
+
+Dying shows a souls-style **"YOU DIED"** title — large, dark-red, letter-on-black, fading
+in over a dimmed screen — plus a low tolling gong. The HUD hides during the death fade and
+the chamber restarts a few seconds later.
+
+## Credits & licenses
+
+- **Font:** [Cinzel](https://fonts.google.com/specimen/Cinzel) (SIL Open Font License 1.1) — a
+  Trajan-style Roman serif bundled at `assets/fonts/Cinzel.ttf`.
+- **Death sound:** original, synthesized procedurally (`assets/audio/you_died.wav`) — no
+  third-party audio is used.
+
+The "YOU DIED" presentation is an homage; it does not include any FromSoftware assets.
