@@ -2,8 +2,9 @@
 # A 3D platforming survival game.
 #
 # Controls:
-#   WASD / Arrow keys ....... move
-#   Space ................... jump
+#   WASD / Arrow keys ....... move (relative to the camera)
+#   Space ................... jump; press again in mid-air for a double jump
+#   Hold Right Mouse + drag . orbit the camera (left/right/up/down)
 #   (while airborne next to a climbable wall) move up/down to climb - drains stamina
 
 extends Node3D
@@ -39,13 +40,29 @@ var exit_open: bool = false
 var level_time: float = 0.0
 var lava_started: bool = false
 
-# tuning
+# movement tuning
 const SPEED: float = 7.0
-const JUMP_VELOCITY: float = 9.5
-const GRAVITY: float = 16.0
+const GRAVITY: float = 18.0
+const JUMP_VELOCITY: float = 11.0         # first jump: higher, snappier arc
+const DOUBLE_JUMP_VELOCITY: float = 10.0  # second, mid-air jump
+const MAX_JUMPS: int = 2
 const CLIMB_SPEED: float = 3.5
 const CLIMB_DRAIN: float = 18.0
 const CLIMB_REGEN: float = 12.0
+
+# jump state
+var jumps_used: int = 0
+var was_on_floor: bool = false
+
+# orbit camera (right-mouse drag to look around)
+var camera_yaw: float = 0.0
+var camera_pitch: float = 0.30
+var camera_distance: float = 10.0
+var camera_height: float = 1.5
+var right_mouse_held: bool = false
+const MOUSE_SENS: float = 0.0055
+const PITCH_MIN: float = -0.35
+const PITCH_MAX: float = 1.25
 
 # ui
 var hud: Label = null
@@ -64,6 +81,8 @@ func _ready():
 	load_level(0)
 	if OS.get_cmdline_user_args().has("--shot"):
 		_shot_frames = 0
+	if OS.get_cmdline_user_args().has("--selftest"):
+		_run_selftest()
 
 func setup_input():
 	_add_action("move_left", [KEY_A, KEY_LEFT])
@@ -151,15 +170,86 @@ func _physics_process(delta: float):
 				str(player.position.snapped(Vector3(0.1, 0.1, 0.1))),
 				str(player.is_on_floor()), lava.position.y, stamina, current_state])
 
+# mouse-look: hold right button and drag to orbit the camera
+func _input(event: InputEvent):
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		right_mouse_held = event.pressed
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if right_mouse_held else Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseMotion and right_mouse_held:
+		camera_yaw -= event.relative.x * MOUSE_SENS
+		camera_pitch = clamp(camera_pitch + event.relative.y * MOUSE_SENS, PITCH_MIN, PITCH_MAX)
+
+# automated check of jump / double-jump / mouse-look:  -- --selftest
+func _press_jump_for_frames(n: int):
+	Input.action_press("jump")
+	for i in range(n):
+		await get_tree().physics_frame
+	Input.action_release("jump")
+
+func _run_selftest():
+	# move to a clear column of the chamber (no platform overhead) for the jump tests
+	player.position = Vector3(0, 1.0, 3.2)
+	player.velocity = Vector3.ZERO
+	jumps_used = 0
+	for i in range(14):
+		await get_tree().physics_frame
+	print("[test] settled y=%.2f on_floor=%s jumps_used=%d" % [player.position.y, str(player.is_on_floor()), jumps_used])
+
+	# jump #1
+	await _press_jump_for_frames(3)
+	print("[test] jump1 -> vy=%.2f jumps_used=%d on_floor=%s" % [player.velocity.y, jumps_used, str(player.is_on_floor())])
+
+	# rise a little, then double jump
+	for i in range(3):
+		await get_tree().physics_frame
+	var vy_before: float = player.velocity.y
+	await _press_jump_for_frames(3)
+	print("[test] double-jump vy %.2f -> %.2f  jumps_used=%d (max %d)" % [vy_before, player.velocity.y, jumps_used, MAX_JUMPS])
+
+	# a third press in mid-air must NOT add another jump
+	for i in range(2):
+		await get_tree().physics_frame
+	var vy_before3: float = player.velocity.y
+	await _press_jump_for_frames(3)
+	print("[test] triple-jump rejected? vy %.2f -> %.2f  jumps_used=%d" % [vy_before3, player.velocity.y, jumps_used])
+
+	# mouse look: right-button down first, then drag
+	var rmb := InputEventMouseButton.new()
+	rmb.button_index = MOUSE_BUTTON_RIGHT
+	rmb.pressed = true
+	Input.parse_input_event(rmb)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("[test] right_mouse_held=%s" % str(right_mouse_held))
+
+	var y0: float = camera_yaw
+	var p0: float = camera_pitch
+	var mm := InputEventMouseMotion.new()
+	mm.relative = Vector2(80, 40)
+	Input.parse_input_event(mm)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("[test] mouse-drag -> yaw_delta=%.4f pitch_delta=%.4f" % [camera_yaw - y0, camera_pitch - p0])
+
+	var rmb2 := InputEventMouseButton.new()
+	rmb2.button_index = MOUSE_BUTTON_RIGHT
+	rmb2.pressed = false
+	Input.parse_input_event(rmb2)
+	await get_tree().process_frame
+	print("[test] released -> right_mouse_held=%s" % str(right_mouse_held))
+
+	get_tree().quit()
+
 func update_game(delta: float):
 	if not player:
 		return
 
 	level_time += delta
 
-	# ---- input
+	# ---- input (camera-relative movement)
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var dir := Vector3(input_dir.x, 0.0, input_dir.y)
+	var dir := Basis(Vector3.UP, camera_yaw) * Vector3(input_dir.x, 0.0, input_dir.y)
 	if dir.length() > 0.0:
 		dir = dir.normalized()
 
@@ -168,13 +258,20 @@ func update_game(delta: float):
 		lava_started = true
 		print("The lava begins to rise!")
 
+	# ---- ground / jump bookkeeping
+	var on_floor := player.is_on_floor()
+	if on_floor:
+		jumps_used = 0
+	elif was_on_floor and jumps_used == 0:
+		jumps_used = 1  # walked off a ledge: one air jump remains
+
 	# ---- gravity
-	if not player.is_on_floor():
+	if not on_floor:
 		player.velocity.y -= GRAVITY * delta
 
 	# ---- climbing
 	climbing = false
-	if not player.is_on_floor() and is_near_climbable():
+	if not on_floor and is_near_climbable():
 		climbing = true
 
 	if climbing:
@@ -195,9 +292,16 @@ func update_game(delta: float):
 		if stamina < stamina_max:
 			stamina = min(stamina + CLIMB_REGEN * delta, stamina_max)
 
-	# ---- jump
-	if Input.is_action_just_pressed("jump") and player.is_on_floor():
-		player.velocity.y = JUMP_VELOCITY
+	# ---- jump & double jump
+	if Input.is_action_just_pressed("jump"):
+		if on_floor:
+			player.velocity.y = JUMP_VELOCITY
+			jumps_used = 1
+		elif jumps_used < MAX_JUMPS:
+			player.velocity.y = max(player.velocity.y, DOUBLE_JUMP_VELOCITY)
+			jumps_used += 1
+
+	was_on_floor = on_floor
 
 	# ---- move
 	player.move_and_slide()
@@ -209,11 +313,16 @@ func update_game(delta: float):
 			var axis := Vector3.UP.cross(flat.normalized())
 			player_mesh.rotate(axis, flat.length() * delta / 0.5)
 
-	# ---- camera follow
+	# ---- orbit camera (follows player, rotated by right-mouse drag)
 	if camera:
-		var target := player.position + Vector3(0.0, 5.5, 13.0)
-		camera.position = camera.position.lerp(target, clamp(delta * 4.0, 0.0, 1.0))
-		camera.look_at(player.position + Vector3(0.0, 3.0, 0.0))
+		var pivot := player.position + Vector3(0.0, camera_height, 0.0)
+		var offset := Vector3(
+			sin(camera_yaw) * cos(camera_pitch),
+			sin(camera_pitch),
+			cos(camera_yaw) * cos(camera_pitch)
+		) * camera_distance
+		camera.position = camera.position.lerp(pivot + offset, clamp(delta * 10.0, 0.0, 1.0))
+		camera.look_at(player.position + Vector3(0.0, 1.2, 0.0))
 
 	# ---- rising lava
 	if lava and lava_started:
@@ -285,9 +394,10 @@ func update_hud():
 		GameState.GAME_OVER: status = "  <DEAD>"
 		GameState.LEVEL_COMPLETE: status = "  <COMPLETE>"
 	var climb_txt := "CLIMBING" if climbing else "        "
-	hud.text = "Level %d/%d    Time %.1fs    Buttons %d/%d    Stamina %3d%%  %s%s" % [
+	var jumps_left: int = max(0, MAX_JUMPS - jumps_used)
+	hud.text = "Level %d/%d    Time %.1fs    Buttons %d/%d    Stamina %3d%%    Jumps %d    %s%s" % [
 		current_level + 1, total_levels, level_time,
-		buttons_pressed, buttons_needed, int(stamina), climb_txt, status
+		buttons_pressed, buttons_needed, int(stamina), jumps_left, climb_txt, status
 	]
 	if center_msg:
 		if message != "":
@@ -320,6 +430,7 @@ func respawn_player():
 	exit_open = false
 	level_time = 0.0
 	lava_started = false
+	jumps_used = 0
 	# reset buttons + exit colour
 	for b in buttons:
 		b.set_meta("activated", false)
@@ -517,6 +628,12 @@ func clear_level():
 	exit_open = false
 	level_time = 0.0
 	lava_started = false
+	jumps_used = 0
+	was_on_floor = false
+	camera_yaw = 0.0
+	camera_pitch = 0.30
+	right_mouse_held = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	message = ""
 	for child in get_children():
 		if child is CanvasLayer or child is WorldEnvironment or child is DirectionalLight3D:

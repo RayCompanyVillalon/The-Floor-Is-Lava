@@ -26,9 +26,12 @@ godot --path . --editor   # open in the editor (F5 to run)
 
 | Input | Action |
 |-------|--------|
-| `W A S D` / Arrow keys | Move |
-| `Space` | Jump |
+| `W A S D` / Arrow keys | Move (relative to the camera) |
+| `Space` | Jump — press again in mid-air to **double jump** |
+| Hold **right mouse button** + drag | Orbit the camera (left / right / up / down) |
 | Move up/down while airborne next to a brown wall | Climb (drains stamina) |
+
+The HUD shows your remaining jumps, so you always know if a double jump is available.
 
 ## How to win a chamber
 
