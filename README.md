@@ -29,6 +29,7 @@ godot --path . --editor   # open in the editor (F5 to run)
 | `W A S D` / Arrow keys | Move (relative to the camera) |
 | `Space` | Jump — press again in mid-air to **double jump** |
 | Hold **right mouse button** + drag | Orbit the camera (left / right / up / down) |
+| **Mouse wheel** | Zoom the camera in / out |
 | Move up/down while airborne next to a brown wall | Climb (drains stamina) |
 
 The HUD shows your remaining jumps, so you always know if a double jump is available.
@@ -48,11 +49,15 @@ Top-left shows the current level, elapsed time, buttons pressed, and remaining s
 
 ## Chambers
 
-| Chamber | Buttons | Hazards | Lava speed |
-|---------|---------|---------|------------|
-| 1 | 1 | — | slow |
-| 2 | 2 | 1 saw blade | medium |
-| 3 | 3 | 2 saw blades | fast |
+Each chamber is a tall, wide arena with a zig-zagging main route, side branches, and
+climbable walls — so you have room to pick your own line. The camera auto-frames each
+chamber and you can zoom with the mouse wheel.
+
+| Chamber | Buttons | Saw blades | Approx. height | Lava speed |
+|---------|---------|-----------|----------------|------------|
+| 1 | 2 | — | ~17 m | slow |
+| 2 | 3 | 2 | ~23 m | medium |
+| 3 | 4 | 3 | ~30 m | fast |
 
 ## Project layout
 

@@ -30,7 +30,7 @@ var camera: Camera3D = null
 
 # gameplay values
 var stamina: float = 100.0
-var stamina_max: float = 100.0
+var stamina_max: float = 150.0
 var climbing: bool = false
 var dead: bool = false
 
@@ -39,6 +39,8 @@ var buttons_pressed: int = 0
 var exit_open: bool = false
 var level_time: float = 0.0
 var lava_started: bool = false
+var fall_limit: float = -35.0
+var camera_base_distance: float = 10.0
 
 # movement tuning
 const SPEED: float = 7.0
@@ -47,8 +49,8 @@ const JUMP_VELOCITY: float = 11.0         # first jump: higher, snappier arc
 const DOUBLE_JUMP_VELOCITY: float = 10.0  # second, mid-air jump
 const MAX_JUMPS: int = 2
 const CLIMB_SPEED: float = 3.5
-const CLIMB_DRAIN: float = 18.0
-const CLIMB_REGEN: float = 12.0
+const CLIMB_DRAIN: float = 16.0
+const CLIMB_REGEN: float = 14.0
 
 # jump state
 var jumps_used: int = 0
@@ -78,10 +80,17 @@ func _ready():
 	setup_input()
 	setup_environment()
 	setup_ui()
-	load_level(0)
-	if OS.get_cmdline_user_args().has("--shot"):
-		_shot_frames = 0
-	if OS.get_cmdline_user_args().has("--selftest"):
+	var args := OS.get_cmdline_user_args()
+	var start_level := 0
+	for a in args:
+		if a.begins_with("--shot="):
+			start_level = int(a.substr(7))
+			_shot_frames = 0
+		elif a == "--shot":
+			_shot_frames = 0
+	current_level = start_level
+	load_level(start_level)
+	if args.has("--selftest"):
 		_run_selftest()
 
 func setup_input():
@@ -143,8 +152,9 @@ func _process(delta: float):
 		if _shot_frames == 90:
 			await RenderingServer.frame_post_draw
 			var img := get_viewport().get_texture().get_image()
-			img.save_png("/tmp/floor_shot.png")
-			print("[shot] saved /tmp/floor_shot.png")
+			var shot_path := "/tmp/floor_shot_%d.png" % (current_level + 1)
+			img.save_png(shot_path)
+			print("[shot] saved ", shot_path)
 			get_tree().quit()
 			return
 	match current_state:
@@ -170,7 +180,7 @@ func _physics_process(delta: float):
 				str(player.position.snapped(Vector3(0.1, 0.1, 0.1))),
 				str(player.is_on_floor()), lava.position.y, stamina, current_state])
 
-# mouse-look: hold right button and drag to orbit the camera
+# mouse-look: hold right button and drag to orbit the camera; wheel to zoom
 func _input(event: InputEvent):
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		right_mouse_held = event.pressed
@@ -179,6 +189,11 @@ func _input(event: InputEvent):
 	elif event is InputEventMouseMotion and right_mouse_held:
 		camera_yaw -= event.relative.x * MOUSE_SENS
 		camera_pitch = clamp(camera_pitch + event.relative.y * MOUSE_SENS, PITCH_MIN, PITCH_MAX)
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			camera_distance = clamp(camera_distance - 1.5, 6.0, 30.0)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			camera_distance = clamp(camera_distance + 1.5, 6.0, 30.0)
 
 # automated check of jump / double-jump / mouse-look:  -- --selftest
 func _press_jump_for_frames(n: int):
@@ -189,7 +204,7 @@ func _press_jump_for_frames(n: int):
 
 func _run_selftest():
 	# move to a clear column of the chamber (no platform overhead) for the jump tests
-	player.position = Vector3(0, 1.0, 3.2)
+	player.position = Vector3(7, 1.0, 7)
 	player.velocity = Vector3.ZERO
 	jumps_used = 0
 	for i in range(14):
@@ -335,7 +350,7 @@ func update_game(delta: float):
 			kill_player("You were sliced by a saw blade!")
 
 	# ---- death checks
-	if player.position.y < -25.0:
+	if player.position.y < fall_limit:
 		kill_player("You fell out of the chamber!")
 		return
 	if lava and player.position.y < lava.position.y + 0.9:
@@ -368,7 +383,8 @@ func is_near_climbable() -> bool:
 			var dx: float = abs(player.position.x - child.position.x)
 			var dz: float = abs(player.position.z - child.position.z)
 			var dy: float = abs(player.position.y - child.position.y)
-			if dx < 1.4 and dz < 1.4 and dy < 3.0:
+			var half_h: float = child.get_meta("half_height", 2.0)
+			if dx < 1.6 and dz < 1.6 and dy < half_h + 1.0:
 				return true
 	return false
 
@@ -395,7 +411,7 @@ func update_hud():
 		GameState.LEVEL_COMPLETE: status = "  <COMPLETE>"
 	var climb_txt := "CLIMBING" if climbing else "        "
 	var jumps_left: int = max(0, MAX_JUMPS - jumps_used)
-	hud.text = "Level %d/%d    Time %.1fs    Buttons %d/%d    Stamina %3d%%    Jumps %d    %s%s" % [
+	hud.text = "Level %d/%d    Time %.1fs    Buttons %d/%d    Stamina %3d%%    Jumps %d    %s%s\nWASD move    Space jump / double-jump    Right-drag look    Scroll zoom" % [
 		current_level + 1, total_levels, level_time,
 		buttons_pressed, buttons_needed, int(stamina), jumps_left, climb_txt, status
 	]
@@ -504,6 +520,7 @@ func add_wall(name: String, pos: Vector3, size: Vector3):
 	bm.size = size
 	_add_mesh(b, bm, Color(0.6, 0.5, 0.25))
 	b.set_meta("climbable", true)
+	b.set_meta("half_height", size.y * 0.5)
 	add_child(b)
 
 func add_saw(name: String, pos: Vector3, radius: float, axis: String, rng: float, speed: float):
@@ -653,85 +670,126 @@ func load_level(num: int):
 
 # ------------------------------------------------------------------ levels
 
+
 func build_level_1():
-	buttons_needed = 1
-	spawn_point = Vector3(0, 1.0, 0)
-
-	add_platform("Ground", Vector3(0, 0, 0), Vector3(9, 0.6, 9))
-	add_platform("Mid", Vector3(0, 2.0, 0), Vector3(4, 0.4, 4))
-	add_platform("Left", Vector3(-3.2, 3.6, 0), Vector3(2.4, 0.4, 2.4))
-	add_platform("Right", Vector3(3.2, 3.6, 1.5), Vector3(2.4, 0.4, 2.4))
-	add_platform("Upper", Vector3(0, 5.2, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("ExitPlat", Vector3(0, 6.8, 0), Vector3(3.2, 0.4, 3.2))
-
-	add_wall("WallL", Vector3(-4.6, 1.8, 0), Vector3(0.4, 3.6, 2.4))
-	add_wall("WallR", Vector3(4.6, 1.8, 1.5), Vector3(0.4, 3.6, 2.4))
-
-	add_button("Button1", Vector3(-3.2, 4.1, 0))
-	add_exit("Exit", Vector3(0, 8.2, 0))
-
-	add_player(spawn_point)
-	add_lava(-6.0, 0.35)
-	add_camera(Vector3(0, 7, 11), Vector3(0, 3, 0))
-
-func build_level_2():
 	buttons_needed = 2
 	spawn_point = Vector3(0, 1.0, 0)
+	fall_limit = -22.0
+	camera_base_distance = 15.0
+	camera_distance = camera_base_distance
+	camera_pitch = 0.27
 
-	add_platform("Ground", Vector3(0, 0, 0), Vector3(7, 0.6, 7))
-	add_platform("P1", Vector3(-2.5, 2.0, 0), Vector3(2.4, 0.4, 2.4))
-	add_platform("P2", Vector3(2.5, 2.0, 0), Vector3(2.4, 0.4, 2.4))
-	add_platform("P3", Vector3(0, 3.8, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("P4", Vector3(-3.5, 5.4, 0), Vector3(2.2, 0.4, 2.2))
-	add_platform("P5", Vector3(3.5, 5.4, 0), Vector3(2.2, 0.4, 2.2))
-	add_platform("P6", Vector3(0, 7.0, 0), Vector3(3.6, 0.4, 3.6))
-	add_platform("P7", Vector3(-2.0, 8.6, 2.0), Vector3(2.2, 0.4, 2.2))
-	add_platform("ExitPlat", Vector3(0, 10.2, 0), Vector3(3.2, 0.4, 3.2))
+	# --- main climbing route (zig-zags around a 16x16 floor) ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(16, 0.6, 16))
+	add_platform("S1", Vector3(0, 2.2, 4), Vector3(4, 0.4, 4))
+	add_platform("S2", Vector3(5, 4.4, 4), Vector3(3.6, 0.4, 3.6))
+	add_platform("S3", Vector3(5, 6.6, 0), Vector3(3.6, 0.4, 3.6))
+	add_platform("S4", Vector3(0, 8.8, -4), Vector3(4, 0.4, 4))
+	add_platform("S5", Vector3(-5, 11.0, -4), Vector3(3.6, 0.4, 3.6))
+	add_platform("S6", Vector3(-5, 13.2, 0), Vector3(3.6, 0.4, 3.6))
+	add_platform("ExitPlat", Vector3(0, 15.4, 0), Vector3(5, 0.4, 5))
 
-	add_wall("W1", Vector3(0, 1.8, 3.0), Vector3(0.4, 3.6, 2.4))
-	add_wall("W2", Vector3(3.0, 5.0, 3.0), Vector3(0.4, 3.6, 2.4))
-	add_wall("W3", Vector3(-3.0, 7.0, 3.0), Vector3(0.4, 3.6, 2.4))
+	# --- side branches (extra room to move / alternate routes) ---
+	add_platform("Alt1", Vector3(0, 4.4, 0), Vector3(3.6, 0.4, 3.6))
+	add_platform("Alt2", Vector3(3, 8.8, 0), Vector3(3.6, 0.4, 3.6))
+	add_platform("Alt3", Vector3(-3, 11.0, 0), Vector3(3.6, 0.4, 3.6))
 
-	add_saw("Saw1", Vector3(0, 4.3, 0), 0.7, "x", 2.5, 1.6)
+	add_wall("Wall1", Vector3(-7.5, 4, 0), Vector3(0.4, 8, 3))
+	add_wall("Wall2", Vector3(7.5, 8, 0), Vector3(0.4, 8, 3))
 
-	add_button("Button1", Vector3(-3.5, 5.9, 0))
-	add_button("Button2", Vector3(3.5, 5.9, 0))
-	add_exit("Exit", Vector3(0, 11.6, 0))
+	add_button("Button1", Vector3(5, 6.9, 0))
+	add_button("Button2", Vector3(-3, 11.3, 0))
+	add_exit("Exit", Vector3(0, 16.8, 0))
 
 	add_player(spawn_point)
-	add_lava(-6.0, 0.55)
-	add_camera(Vector3(0, 8, 13), Vector3(0, 4, 0))
+	add_lava(-12.0, 0.35)
+	add_camera(Vector3(0, 14, 18), Vector3(0, 8, 0))
 
-func build_level_3():
+func build_level_2():
 	buttons_needed = 3
 	spawn_point = Vector3(0, 1.0, 0)
+	fall_limit = -26.0
+	camera_base_distance = 18.0
+	camera_distance = camera_base_distance
+	camera_pitch = 0.26
 
-	add_platform("Ground", Vector3(0, 0, 0), Vector3(6, 0.6, 6))
-	add_platform("P1", Vector3(0, 2.0, 0), Vector3(2.2, 0.4, 2.2))
-	add_platform("P2", Vector3(-3.0, 3.4, 0), Vector3(2.2, 0.4, 2.2))
-	add_platform("P3", Vector3(3.0, 3.4, 0), Vector3(2.2, 0.4, 2.2))
-	add_platform("P4", Vector3(0, 4.8, 0), Vector3(3.0, 0.4, 3.0))
-	add_platform("P5", Vector3(-3.2, 6.4, 1.5), Vector3(2.2, 0.4, 2.2))
-	add_platform("P6", Vector3(3.2, 6.4, -1.5), Vector3(2.2, 0.4, 2.2))
-	add_platform("P7", Vector3(0, 8.0, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("P8", Vector3(-3.2, 9.6, 0), Vector3(2.2, 0.4, 2.2))
-	add_platform("P9", Vector3(3.2, 9.6, 0), Vector3(2.2, 0.4, 2.2))
-	add_platform("P10", Vector3(0, 11.2, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("ExitPlat", Vector3(0, 12.8, 0), Vector3(3.2, 0.4, 3.2))
+	# --- main route ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(13, 0.6, 13))
+	add_platform("S1", Vector3(0, 2.2, 5), Vector3(4, 0.4, 4))
+	add_platform("S2", Vector3(4.5, 4.4, 5), Vector3(3.6, 0.4, 3.6))
+	add_platform("S3", Vector3(6, 6.6, 1), Vector3(3.6, 0.4, 3.6))
+	add_platform("S4", Vector3(4.5, 8.8, -4), Vector3(3.6, 0.4, 3.6))
+	add_platform("S5", Vector3(0, 11.0, -5), Vector3(4, 0.4, 4))
+	add_platform("S6", Vector3(-4.5, 13.2, -4), Vector3(3.6, 0.4, 3.6))
+	add_platform("S7", Vector3(-6, 15.4, 1), Vector3(3.6, 0.4, 3.6))
+	add_platform("S8", Vector3(-4.5, 17.6, 5), Vector3(3.6, 0.4, 3.6))
+	add_platform("S9", Vector3(0, 19.8, 5), Vector3(4, 0.4, 4))
+	add_platform("ExitPlat", Vector3(0, 22.0, 0), Vector3(5, 0.4, 5))
 
-	add_wall("W1", Vector3(-2.0, 1.8, 3.0), Vector3(0.4, 3.6, 3.0))
-	add_wall("W2", Vector3(2.0, 5.6, 3.0), Vector3(0.4, 3.6, 3.0))
-	add_wall("W3", Vector3(-2.0, 8.8, 3.0), Vector3(0.4, 3.6, 3.0))
-	add_wall("W4", Vector3(2.0, 11.5, 3.0), Vector3(0.4, 3.6, 3.0))
+	# --- side branches ---
+	add_platform("Alt1", Vector3(0, 6.6, 0), Vector3(3.6, 0.4, 3.6))
+	add_platform("Alt2", Vector3(0, 13.2, 0), Vector3(3.6, 0.4, 3.6))
+	add_platform("Alt3", Vector3(-3, 19.8, 0), Vector3(3.6, 0.4, 3.6))
 
-	add_saw("Saw1", Vector3(0, 5.3, 0), 0.8, "x", 3.0, 2.0)
-	add_saw("Saw2", Vector3(0, 8.5, 0), 0.8, "x", 3.0, 2.0)
+	add_wall("Wall1", Vector3(-7.5, 5, 0), Vector3(0.4, 10, 3))
+	add_wall("Wall2", Vector3(7.5, 9, 0), Vector3(0.4, 10, 3))
 
-	add_button("Button1", Vector3(-3.2, 6.9, 1.5))
-	add_button("Button2", Vector3(3.2, 6.9, -1.5))
-	add_button("Button3", Vector3(0, 11.7, 0))
-	add_exit("Exit", Vector3(0, 14.2, 0))
+	add_saw("Saw1", Vector3(0, 9.9, 0), 0.8, "x", 3.0, 1.8)
+	add_saw("Saw2", Vector3(0, 18.7, 0), 0.8, "x", 3.0, 1.8)
+
+	add_button("Button1", Vector3(4.5, 4.9, 5))
+	add_button("Button2", Vector3(-4.5, 13.7, -4))
+	add_button("Button3", Vector3(-3, 20.1, 0))
+	add_exit("Exit", Vector3(0, 23.4, 0))
 
 	add_player(spawn_point)
-	add_lava(-6.0, 0.8)
-	add_camera(Vector3(0, 10, 15), Vector3(0, 5, 0))
+	add_lava(-16.0, 0.5)
+	add_camera(Vector3(0, 17, 22), Vector3(0, 10, 0))
+
+func build_level_3():
+	buttons_needed = 4
+	spawn_point = Vector3(0, 1.0, 0)
+	fall_limit = -30.0
+	camera_base_distance = 20.0
+	camera_distance = camera_base_distance
+	camera_pitch = 0.25
+
+	# --- main route ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(11, 0.6, 11))
+	add_platform("S1", Vector3(0, 2.2, 4), Vector3(3.8, 0.4, 3.8))
+	add_platform("S2", Vector3(4, 4.4, 4), Vector3(3.4, 0.4, 3.4))
+	add_platform("S3", Vector3(5.5, 6.6, 0), Vector3(3.4, 0.4, 3.4))
+	add_platform("S4", Vector3(4, 8.8, -4), Vector3(3.4, 0.4, 3.4))
+	add_platform("S5", Vector3(0, 11.0, -5), Vector3(3.8, 0.4, 3.8))
+	add_platform("S6", Vector3(-4, 13.2, -4), Vector3(3.4, 0.4, 3.4))
+	add_platform("S7", Vector3(-5.5, 15.4, 0), Vector3(3.4, 0.4, 3.4))
+	add_platform("S8", Vector3(-4, 17.6, 4), Vector3(3.4, 0.4, 3.4))
+	add_platform("S9", Vector3(0, 19.8, 5), Vector3(3.8, 0.4, 3.8))
+	add_platform("S10", Vector3(4, 22.0, 4), Vector3(3.4, 0.4, 3.4))
+	add_platform("S11", Vector3(5.5, 24.2, 0), Vector3(3.4, 0.4, 3.4))
+	add_platform("S12", Vector3(0, 26.4, 0), Vector3(3.8, 0.4, 3.8))
+	add_platform("ExitPlat", Vector3(0, 28.6, 0), Vector3(5, 0.4, 5))
+
+	# --- side branches ---
+	add_platform("Alt1", Vector3(-4, 11.0, -5), Vector3(3.4, 0.4, 3.4))
+	add_platform("Alt2", Vector3(4, 19.8, 5), Vector3(3.4, 0.4, 3.4))
+	add_platform("Alt3", Vector3(-3, 26.4, 0), Vector3(3.4, 0.4, 3.4))
+
+	add_wall("Wall1", Vector3(-7, 6, 2), Vector3(0.4, 12, 3))
+	add_wall("Wall2", Vector3(7, 10, -2), Vector3(0.4, 12, 3))
+	add_wall("Wall3", Vector3(-7, 20, 2), Vector3(0.4, 12, 3))
+	add_wall("Wall4", Vector3(7, 24, -2), Vector3(0.4, 10, 3))
+
+	add_saw("Saw1", Vector3(0, 9.9, 0), 0.8, "x", 2.5, 2.0)
+	add_saw("Saw2", Vector3(0, 18.7, 0), 0.8, "x", 2.5, 2.0)
+	add_saw("Saw3", Vector3(0, 25.3, 0), 0.8, "x", 2.5, 2.2)
+
+	add_button("Button1", Vector3(5.5, 6.9, 0))
+	add_button("Button2", Vector3(-4, 11.3, -5))
+	add_button("Button3", Vector3(4, 20.1, 5))
+	add_button("Button4", Vector3(-3, 26.7, 0))
+	add_exit("Exit", Vector3(0, 30.0, 0))
+
+	add_player(spawn_point)
+	add_lava(-20.0, 0.6)
+	add_camera(Vector3(0, 20, 26), Vector3(0, 12, 0))
