@@ -25,6 +25,9 @@ Commit hashes are included in parentheses for traceability.
   and the **bounce-pad** pattern.
 - **Minecraft-style pixel font** (Silkscreen) for all HUD/text, plus a **bottom-left controls
   panel** listing every control and ability (toggle with `K`).
+- **Browser deployment** — the game is exported to Web and published on **GitHub Pages** at
+  <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/> (build output in `docs/`,
+  `export_presets.cfg` + a `gl_compatibility` web renderer override).
 - **Win screen** — clearing a chamber now fades in a big orange, Souls-style **"YOU WIN"**
   title (Cinzel) with a sub-line naming the chamber; clearing the **10th** chamber shows
   **"CONGRATULATIONS — You escaped every chamber."** and then **quits the game**.
