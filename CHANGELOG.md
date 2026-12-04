@@ -23,6 +23,7 @@ Commit hashes are included in parentheses for traceability.
   7–10 were rebuilt from scratch without it.
 
 ### Changed
+- **`F11` toggles fullscreen.**
 - **Mouse is captured during play** so the cursor can't drift onto another monitor; camera
   orbit still works with right-drag.
 - **Dash speed increased** — `Shift` boost raised from 17 → **24 m/s**. (`DASH_SPEED`)

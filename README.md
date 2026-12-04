@@ -33,6 +33,7 @@ godot --path . --editor   # open in the editor (F5 to run)
 | **Mouse wheel** | Zoom the camera in / out |
 | Move up/down while airborne next to a brown wall | Climb (drains stamina) |
 | `K` | Toggle the on-screen instructions |
+| `F11` | Toggle fullscreen |
 | `Y` | Toggle the **debug menu** |
 | `P` | *(while the debug menu is open)* **skip to the next chamber** |
 

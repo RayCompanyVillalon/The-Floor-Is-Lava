@@ -282,6 +282,17 @@ func _input(event: InputEvent):
 			KEY_P:
 				if debug_open:
 					skip_level()
+			KEY_F11:
+				toggle_fullscreen()
+
+func toggle_fullscreen():
+	if DisplayServer.get_name() == "headless":
+		return
+	var w := get_window()
+	if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+		w.mode = Window.MODE_WINDOWED
+	else:
+		w.mode = Window.MODE_FULLSCREEN
 
 func skip_level():
 	current_level = (current_level + 1) % total_levels
@@ -679,7 +690,7 @@ func update_hud():
 		buttons_pressed, buttons_needed, int(stamina), jumps_left, climb_txt, dash_txt, status
 	]
 	if show_help:
-		hud.text += "\nWASD move   Space jump/double-jump   Shift dash   Right-drag look   Scroll zoom   K hide help   Y debug"
+		hud.text += "\nWASD move   Space jump/double-jump   Shift dash   Right-drag look   Scroll zoom   K hide help   Y debug   F11 fullscreen"
 	if debug_label:
 		if debug_open:
 			debug_label.text = ("--- DEBUG MENU (Y to close) ---\n"
