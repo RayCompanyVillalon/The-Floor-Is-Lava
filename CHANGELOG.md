@@ -9,13 +9,21 @@ Commit hashes are included in parentheses for traceability.
 
 ## [Unreleased]
 
+### Added
+- **Grappling hook** — crosshair at screen centre; **left mouse** fires a hook that attaches to
+  any wall or platform (**not the lava**) and lets you **swing on your momentum**. Release with
+  another click or a jump. Visible rope + crosshair that turns gold when attached.
+- **Chambers 7–10** (`Skyline`, `Highrise`, `Vertigo`, `The Ascent`) — far larger grapple
+  arenas with tall pillars, moving platforms, cannons, bounce pads and ice; increasing size and
+  lava speed. The game now has **10 chambers**.
+
 ### Changed
 - **Dash speed increased** — `Shift` boost raised from 17 → **24 m/s**. (`DASH_SPEED`)
 - **Cannons now aim** — each cannon's barrel rotates to **track the player** and fires along
   the barrel's facing (was static, firing from a fixed pose).
 
 ### Planned
-- Additional chambers beyond 6
+- Additional chambers beyond 10
 - More cannon/pad placement variety (circular and timed paths)
 - Optional: souls-style chamber-name title card on entry
 

@@ -29,6 +29,7 @@ godot --path . --editor   # open in the editor (F5 to run)
 | `W A S D` / Arrow keys | Move (relative to the camera) |
 | `Space` | Jump — press again in mid-air to **double jump** |
 | `Shift` | **Dash** — thrust toward wherever the camera is facing |
+| **Left mouse button** | **Grapple** — fire a hook at the crosshair (centre of screen); attaches to walls/platforms (not lava) and you swing on it. Click again (or press jump) to let go |
 | Hold **right mouse button** + drag | Orbit the camera (left / right / up / down) |
 | **Mouse wheel** | Zoom the camera in / out |
 | Move up/down while airborne next to a brown wall | Climb (drains stamina) |
@@ -66,9 +67,15 @@ chamber and you can zoom with the mouse wheel.
 | 4 | Spiral Tower | Tall rotational climb, cannons and bounce pads | 6 | 2 | ~31 m |
 | 5 | Grid Maze | Checkerboard maze in 3D, the widest routes | 5 | 3 | ~23 m |
 | 6 | The Ladder | Switchback ladder — two columns to weave up, ice, cannons | 4 | 2 | ~20 m |
+| 7 | Skyline | Grapple arena — tall pillars, wide climbs, cannons | 4 | 2 | ~27 m |
+| 8 | Highrise | Grapple arena — taller, more pillars and hazards | 5 | 3 | ~30 m |
+| 9 | Vertigo | Grapple arena — five lanes, wide open spans | 5 | 3 | ~30 m |
+| 10 | The Ascent | Grapple arena — the largest, hardest climb | 6 | 4 | ~33 m |
 
 ## Hazards & mechanics
 
+- **Grappling hook** (left mouse) — aim the crosshair at a wall/platform and fire; the rope
+  attaches (never to the lava) and you **swing on your momentum**. Click again or jump to release.
 - **Moving platforms** — amber platforms that slide back and forth (or up and down), each
   with its own **travel distance**. Ride them across gaps and up shafts; they carry you as
   you stand on them.

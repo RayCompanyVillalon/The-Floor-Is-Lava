@@ -141,12 +141,27 @@ Spiral tower (~16 × 16 floor, ~31 m tall): a tall rotational climb around a cen
 Open grid weave (~20 × 20 floor, ~23 m tall): a checkerboard of platforms forming a wide 3D maze with the most route choices, ice, three bounce pads, three cannons, 5 buttons, 3 moving platforms, and lava (0.95 m/s).
 
 **Level 6 - The Ladder:**
-Switchback ladder (~14 × 14 floor, ~20 m tall): two columns weave upward with ice patches, three bounce pads, two cannons, 4 buttons, 2 moving platforms, and lava (0.85 m/s). The final chamber.
+Switchback ladder (~14 × 14 floor, ~20 m tall): two columns weave upward with ice patches, three bounce pads, two cannons, 4 buttons, 2 moving platforms, and lava (0.85 m/s). The final chamber of the first block.
+
+**Level 7 - Skyline:**
+Grapple arena (~26 × 26 floor, ~27 m tall): six tall pillars for swinging, a four-lane platform maze, moving platforms, ice, a bounce pad and three cannons. 4 buttons, thick lava (1.15 m/s).
+
+**Level 8 - Highrise:**
+Grapple arena (~28 × 28 floor, ~30 m tall): taller pillars, more moving platforms and cannons. 5 buttons, lava (1.25 m/s).
+
+**Level 9 - Vertigo:**
+Grapple arena (~32 × 32 floor, ~30 m tall): five lanes and wide open spans over the lava, eight pillars. 5 buttons, lava (1.35 m/s).
+
+**Level 10 - The Ascent:**
+Grapple arena (~36 × 36 floor, ~33 m tall): the largest and hardest arena, eight pillars, four moving platforms and four cannons. 6 buttons, lava (1.5 m/s).
 
 ---
 
 ## New Hazards & Mechanics
 
+- **Grappling hook** — fire a hook from the crosshair (left mouse). It attaches to walls and
+  platforms (never the lava) and the player **swings on their momentum**; release with another
+  click or a jump. Central to the design of chambers 7–10.
 - **Cannons** — turrets on platforms that fire balls which knock the player away on contact;
   the balls are stopped by platforms and walls.
 - **Bounce pads** — glowing teal pads, tilted at 90° and placed at intervals, that launch the
