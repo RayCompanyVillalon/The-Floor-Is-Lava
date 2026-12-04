@@ -119,8 +119,9 @@ the chamber restarts a few seconds later.
 
 ## Credits & licenses
 
-- **Font:** [Cinzel](https://fonts.google.com/specimen/Cinzel) (SIL Open Font License 1.1) — a
-  Trajan-style Roman serif bundled at `assets/fonts/Cinzel.ttf`.
+- **Fonts:** [Cinzel](https://fonts.google.com/specimen/Cinzel) (SIL OFL 1.1) for the "YOU DIED"
+  title, and [Silkscreen](https://fonts.google.com/specimen/Silkscreen) (SIL OFL 1.1) — a
+  Minecraft-style pixel font — for the HUD and the controls panel.
 - **Death sound:** original, synthesized procedurally (`assets/audio/you_died.wav`) — no
   third-party audio is used.
 

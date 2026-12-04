@@ -23,6 +23,8 @@ Commit hashes are included in parentheses for traceability.
   molten **lava** texture, patterned **buttons**, an **exit-door** texture, a paneled **player
   ball**, hazard-striped **moving platforms**, metal **cannons**, panel **default platforms**
   and the **bounce-pad** pattern.
+- **Minecraft-style pixel font** (Silkscreen) for all HUD/text, plus a **bottom-left controls
+  panel** listing every control and ability (toggle with `K`).
 
 ### Removed
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers

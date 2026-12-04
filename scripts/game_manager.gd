@@ -89,6 +89,8 @@ const PITCH_MAX: float = 1.25
 var hud: Label = null
 var center_msg: Label = null
 var debug_label: Label = null
+var pixel_font: Font = null
+var controls_panel: PanelContainer = null
 var death_label: Label = null
 var death_overlay: ColorRect = null
 var death_sfx: AudioStreamPlayer = null
@@ -164,6 +166,8 @@ func setup_ui():
 	# load the death font + sfx if present (original OFL font & synthesized sound)
 	if ResourceLoader.exists("res://assets/fonts/Cinzel.ttf"):
 		souls_font = load("res://assets/fonts/Cinzel.ttf")
+	if ResourceLoader.exists("res://assets/fonts/Silkscreen.ttf"):
+		pixel_font = load("res://assets/fonts/Silkscreen.ttf")
 
 	# full-screen darkening overlay for the death screen
 	death_overlay = ColorRect.new()
@@ -196,9 +200,13 @@ func setup_ui():
 	add_child(death_sfx)
 
 	hud = Label.new()
-	hud.position = Vector2(24, 18)
+	hud.position = Vector2(24, 16)
 	hud.add_theme_font_size_override("font_size", 20)
 	hud.add_theme_color_override("font_color", Color.WHITE)
+	if pixel_font:
+		hud.add_theme_font_override("font", pixel_font)
+	hud.add_theme_constant_override("outline_size", 6)
+	hud.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	layer.add_child(hud)
 
 	center_msg = Label.new()
@@ -206,14 +214,41 @@ func setup_ui():
 	center_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center_msg.add_theme_font_size_override("font_size", 40)
 	center_msg.add_theme_color_override("font_color", Color(1, 0.9, 0.4))
+	if pixel_font:
+		center_msg.add_theme_font_override("font", pixel_font)
 	layer.add_child(center_msg)
 
 	debug_label = Label.new()
 	debug_label.position = Vector2(24, 120)
-	debug_label.add_theme_font_size_override("font_size", 18)
+	debug_label.add_theme_font_size_override("font_size", 16)
 	debug_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
 	debug_label.visible = false
+	if pixel_font:
+		debug_label.add_theme_font_override("font", pixel_font)
 	layer.add_child(debug_label)
+
+	# ---- bottom-left controls panel ----
+	controls_panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.06, 0.09, 0.72)
+	sb.border_color = Color(1, 1, 1, 0.22)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	controls_panel.add_theme_stylebox_override("panel", sb)
+	var cl := Label.new()
+	cl.text = "CONTROLS & ABILITIES\n\nWASD / Arrows   Move\nSpace           Jump  (x2 = double jump)\nShift           Dash boost\nRight-drag      Orbit camera\nMouse wheel     Zoom\nF11             Fullscreen\nK               Hide / show this panel\nY               Debug menu   (P = skip)"
+	cl.add_theme_font_size_override("font_size", 16)
+	cl.add_theme_color_override("font_color", Color(0.93, 0.95, 1.0))
+	cl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	cl.add_theme_constant_override("shadow_offset_y", 1)
+	if pixel_font:
+		cl.add_theme_font_override("font", pixel_font)
+	controls_panel.add_child(cl)
+	layer.add_child(controls_panel)
 
 # ------------------------------------------------------------------ loop
 
@@ -685,12 +720,14 @@ func update_hud():
 	var climb_txt := "CLIMBING" if climbing else "        "
 	var jumps_left: int = max(0, MAX_JUMPS - jumps_used)
 	var dash_txt := "DASH" if dash_cooldown > 0.0 else "    "
-	hud.text = "Chamber %d/%d  %s    Time %.1fs    Buttons %d/%d    Stamina %3d%%    Jumps %d    %s  %s%s" % [
-		current_level + 1, total_levels, level_name, level_time,
+	hud.text = "CHAMBER %d/%d  -  %s    TIME %.1fs    BUTTONS %d/%d    STAMINA %3d%%    JUMPS %d    %s%s%s" % [
+		current_level + 1, total_levels, level_name.to_upper(), level_time,
 		buttons_pressed, buttons_needed, int(stamina), jumps_left, climb_txt, dash_txt, status
 	]
-	if show_help:
-		hud.text += "\nWASD move   Space jump/double-jump   Shift dash   Right-drag look   Scroll zoom   K hide help   Y debug   F11 fullscreen"
+	if controls_panel:
+		controls_panel.visible = show_help and not dying
+		if controls_panel.visible:
+			controls_panel.position = Vector2(24, get_viewport().get_visible_rect().size.y - controls_panel.size.y - 24)
 	if debug_label:
 		if debug_open:
 			debug_label.text = ("--- DEBUG MENU (Y to close) ---\n"
