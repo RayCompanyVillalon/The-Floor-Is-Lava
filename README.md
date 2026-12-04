@@ -68,8 +68,8 @@ chamber and you can zoom with the mouse wheel.
 | 6 | The Ladder | Switchback ladder — two columns to weave up, ice, cannons | 4 | 2 | ~20 m |
 | 7 | The Pit | Ring climb around a central void | 4 | 1 | ~28 m |
 | 8 | Catwalks | Thin beams strung between four towers | 4 | 1 | ~21 m |
-| 9 | The Helix | Tall, tight spiral around the centre | 4 | 1 | ~37 m |
-| 10 | Sky Islands | Floating isles scattered at mixed heights | 4 | 3 | ~26 m |
+| 9 | The Citadel | Fortnite-style stepped stone keep with ramps and wood towers | 4 | 1 | ~29 m |
+| 10 | Sky Islands | Minecraft-style chunky grass islands floating over the lava | 4 | 3 | ~32 m |
 
 ## Hazards & mechanics
 

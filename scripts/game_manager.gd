@@ -781,10 +781,12 @@ func _add_mesh(parent: Node3D, mesh: Mesh, color: Color, glow: bool = false):
 	mi.material_override = _mat(color, glow)
 	parent.add_child(mi)
 
-func add_platform(name: String, pos: Vector3, size: Vector3, kind: String = "normal"):
+func add_platform(name: String, pos: Vector3, size: Vector3, kind: String = "normal", rot: Vector3 = Vector3.ZERO):
 	var b := StaticBody3D.new()
 	b.name = name
 	b.position = pos
+	if rot != Vector3.ZERO:
+		b.rotation_degrees = rot
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
@@ -793,9 +795,20 @@ func add_platform(name: String, pos: Vector3, size: Vector3, kind: String = "nor
 	var bm := BoxMesh.new()
 	bm.size = size
 	var col := Color(0.35, 0.4, 0.5)
-	if kind == "ice":
-		col = Color(0.62, 0.86, 1.0)
-		b.set_meta("ice", true)
+	match kind:
+		"ice":
+			col = Color(0.62, 0.86, 1.0)
+			b.set_meta("ice", true)
+		"grass":
+			col = Color(0.30, 0.62, 0.28)
+		"stone":
+			col = Color(0.36, 0.37, 0.42)
+		"wood":
+			col = Color(0.55, 0.40, 0.24)
+		"obsidian":
+			col = Color(0.20, 0.12, 0.30)
+		"gold":
+			col = Color(0.85, 0.70, 0.25)
 	_add_mesh(b, bm, col)
 	add_child(b)
 
@@ -1582,98 +1595,118 @@ func build_level_8():
 	add_camera(Vector3(0, 13, 20), Vector3(0, 11, 0))
 
 func build_level_9():
-	level_name = "The Helix"
+	level_name = "The Citadel"
 	buttons_needed = 4
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -22.0
-	camera_base_distance = 36.0
+	camera_base_distance = 40.0
 	camera_distance = camera_base_distance
 	camera_pitch = 0.42
 
-	# --- the helix: a tall tight spiral climbing around the centre ---
-	add_platform("Ground", Vector3(0, 0, 0), Vector3(20, 0.4, 20))
-	add_platform("H0", Vector3(7.0, 2.2, 0.0), Vector3(3.2, 0.4, 3.2))
-	add_platform("H1", Vector3(4.62, 4.4, 5.26), Vector3(3.2, 0.4, 3.2))
-	add_platform("H2", Vector3(-0.9, 6.6, 6.94), Vector3(3.2, 0.4, 3.2))
-	add_platform("H3", Vector3(-5.81, 8.8, 3.9), Vector3(3.2, 0.4, 3.2))
-	add_platform("H4", Vector3(-6.77, 11.0, -1.79), Vector3(3.2, 0.4, 3.2))
-	add_platform("H5", Vector3(-3.12, 13.2, -6.26), Vector3(3.2, 0.4, 3.2), "ice")
-	add_platform("H6", Vector3(2.65, 15.4, -6.48), Vector3(3.2, 0.4, 3.2))
-	add_platform("H7", Vector3(6.62, 17.6, -2.29), Vector3(3.2, 0.4, 3.2))
-	add_platform("H8", Vector3(6.09, 19.8, 3.46), Vector3(3.2, 0.4, 3.2))
-	add_platform("H9", Vector3(1.42, 22.0, 6.85), Vector3(3.2, 0.4, 3.2))
-	add_platform("H10", Vector3(-4.21, 24.2, 5.59), Vector3(3.2, 0.4, 3.2), "ice")
-	add_platform("H11", Vector3(-6.98, 26.4, 0.52), Vector3(3.2, 0.4, 3.2))
-	add_platform("H12", Vector3(-5.0, 28.6, -4.9), Vector3(3.2, 0.4, 3.2))
-	add_platform("H13", Vector3(0.38, 30.8, -6.99), Vector3(3.2, 0.4, 3.2))
-	add_platform("H14", Vector3(5.5, 33.0, -4.33), Vector3(3.2, 0.4, 3.2))
-	add_platform("Top", Vector3(0, 35.2, 0), Vector3(5.0, 0.4, 5.0))
+	# --- the citadel: a stepped stone keep with ramps and corner towers ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(30, 1.0, 30), "stone")
+	add_platform("Tier0", Vector3(0, 2.2, 0), Vector3(16.0, 1.0, 16.0), "stone")
+	add_platform("Tier1", Vector3(0, 4.4, 0), Vector3(14.85, 1.0, 14.85), "wood")
+	add_platform("Tier2", Vector3(0, 6.6, 0), Vector3(13.7, 1.0, 13.7), "stone")
+	add_platform("Tier3", Vector3(0, 8.8, 0), Vector3(12.55, 1.0, 12.55), "wood")
+	add_platform("Tier4", Vector3(0, 11.0, 0), Vector3(11.4, 1.0, 11.4), "stone")
+	add_platform("Tier5", Vector3(0, 13.2, 0), Vector3(10.25, 1.0, 10.25), "wood")
+	add_platform("Tier6", Vector3(0, 15.4, 0), Vector3(9.1, 1.0, 9.1), "stone")
+	add_platform("Tier7", Vector3(0, 17.6, 0), Vector3(7.95, 1.0, 7.95), "wood")
+	add_platform("Tier8", Vector3(0, 19.8, 0), Vector3(6.8, 1.0, 6.8), "stone")
+	add_platform("Tier9", Vector3(0, 22.0, 0), Vector3(6.0, 1.0, 6.0), "wood")
+	add_platform("Top", Vector3(0, 24.2, 0), Vector3(7, 1.0, 7), "grass")
+	add_platform("C0_0", Vector3(-12, 2.2, -12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("C0_1", Vector3(-12, 4.4, -12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("C0_2", Vector3(-12, 6.6, -12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("C1_0", Vector3(12, 2.2, -12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("C1_1", Vector3(12, 4.4, -12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("C1_2", Vector3(12, 6.6, -12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("C2_0", Vector3(12, 2.2, 12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("C2_1", Vector3(12, 4.4, 12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("C2_2", Vector3(12, 6.6, 12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("C3_0", Vector3(-12, 2.2, 12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("C3_1", Vector3(-12, 4.4, 12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("C3_2", Vector3(-12, 6.6, 12), Vector3(3.5, 0.6, 3.5), "wood")
+	add_platform("Ramp0", Vector3(13.1, 3.85, 0.0), Vector3(11.87, 0.4, 4.0), "wood", Vector3(0, 0, 145.6))
+	add_platform("Ramp1", Vector3(-13.1, 3.85, 0.0), Vector3(11.87, 0.4, 4.0), "wood", Vector3(0, 0, 34.4))
+	add_platform("Ramp2", Vector3(0.0, 3.85, 13.1), Vector3(4.0, 0.4, 11.87), "wood", Vector3(-145.6, 0, 0))
+	add_platform("Ramp3", Vector3(0.0, 3.85, -13.1), Vector3(4.0, 0.4, 11.87), "wood", Vector3(-34.4, 0, 0))
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(0, 18.0, 0), Vector3(3.0, 0.4, 3.0), "y", 8.0, 2.2)
+	add_moving_platform("Move1", Vector3(0, 12.0, 0), Vector3(3.0, 0.4, 3.0), "y", 6.0, 2.2)
 
 	# --- bounce pads ---
-	add_bounce_pad("Pad1", Vector3(0, 22.0, 0), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
+	add_bounce_pad("Pad1", Vector3(12, 2.6, 0), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
 
 	# --- cannons ---
-	add_cannon("Cannon1", Vector3(-6.77, 11.7, -1.79), 3.2, 13.0)
-	add_cannon("Cannon2", Vector3(1.42, 22.7, 6.85), 3.2, 13.0)
+	add_cannon("Cannon1", Vector3(0, 9.3, 7.2), 3.0, 13.0)
+	add_cannon("Cannon2", Vector3(-9, 7.3, 9), 3.0, 13.0)
+	add_cannon("Cannon3", Vector3(0, 17.1, -7.2), 3.0, 13.0)
 
 	# --- buttons + exit ---
-	add_button("Button_H3", Vector3(-5.81, 9.1, 3.9))
-	add_button("Button_H7", Vector3(6.62, 17.9, -2.29))
-	add_button("Button_H11", Vector3(-6.98, 26.7, 0.52))
-	add_button("Button_H13", Vector3(0.38, 31.1, -6.99))
-	add_exit("Exit", Vector3(0, 36.6, 0))
+	add_button("Button_Tier2", Vector3(0, 7.1, 0))
+	add_button("Button_Tier5", Vector3(0, 13.7, 0))
+	add_button("Button_C0_2", Vector3(-12, 7.1, -12))
+	add_button("Button_C2_2", Vector3(12, 7.1, 12))
+	add_exit("Exit", Vector3(0, 25.7, 0))
 
 	add_player(spawn_point)
 	add_lava(-12.0, 1.35)
-	add_camera(Vector3(0, 22, 33), Vector3(0, 19, 0))
+	add_camera(Vector3(0, 16, 24), Vector3(0, 13, 0))
 
 func build_level_10():
 	level_name = "Sky Islands"
 	buttons_needed = 4
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -23.0
-	camera_base_distance = 40.0
+	camera_base_distance = 42.0
 	camera_distance = camera_base_distance
 	camera_pitch = 0.42
 
-	# --- sky islands: floating isles at mixed heights over the lava ---
-	add_platform("Ground", Vector3(0, 0, 0), Vector3(30, 0.4, 30))
-	add_platform("I0", Vector3(0, 2.2, 0), Vector3(5, 0.4, 5))
-	add_platform("I1", Vector3(6, 4.4, 5), Vector3(4, 0.4, 4))
-	add_platform("I2", Vector3(-1, 6.6, 8), Vector3(4, 0.4, 4))
-	add_platform("I3", Vector3(-7, 8.8, 4), Vector3(4, 0.4, 4), "ice")
-	add_platform("I4", Vector3(-8, 11.0, -4), Vector3(4, 0.4, 4))
-	add_platform("I5", Vector3(-2, 13.2, -8), Vector3(4, 0.4, 4))
-	add_platform("I6", Vector3(5, 15.4, -6), Vector3(4, 0.4, 4), "ice")
-	add_platform("I7", Vector3(8, 17.6, 1), Vector3(4, 0.4, 4))
-	add_platform("I8", Vector3(2, 19.8, 7), Vector3(4, 0.4, 4), "ice")
-	add_platform("I9", Vector3(-4, 22.0, 4), Vector3(5, 0.4, 5))
-	add_platform("Top", Vector3(0, 24.2, 0), Vector3(5.0, 0.4, 5.0))
+	# --- sky islands: chunky grass islands floating over the lava ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(34, 1.0, 34), "stone")
+	add_platform("I0", Vector3(0, 2.6, 0), Vector3(9, 1.4, 9), "grass")
+	add_platform("I1", Vector3(8, 5.2, 6), Vector3(7, 1.4, 7), "grass")
+	add_platform("I2", Vector3(-1, 7.8, 9), Vector3(6, 1.4, 6), "grass")
+	add_platform("I3", Vector3(-8, 10.4, 4), Vector3(6, 1.4, 6), "grass")
+	add_platform("I4", Vector3(-9, 13.0, -5), Vector3(6, 1.4, 6), "stone")
+	add_platform("I5", Vector3(-2, 15.6, -9), Vector3(6, 1.4, 6), "grass")
+	add_platform("I6", Vector3(6, 18.2, -7), Vector3(6, 1.4, 6), "grass")
+	add_platform("I7", Vector3(9, 20.8, 1), Vector3(6, 1.4, 6), "ice")
+	add_platform("I8", Vector3(2, 23.4, 7), Vector3(6, 1.4, 6), "grass")
+	add_platform("I9", Vector3(-5, 26.0, 4), Vector3(6, 1.4, 6), "grass")
+	add_platform("Top", Vector3(0, 28.6, 0), Vector3(7, 1.0, 7), "gold")
+	add_platform("Pil0_0", Vector3(9, 2.2, -9), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Pil0_1", Vector3(9, 4.4, -9), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Pil0_2", Vector3(9, 6.6, -9), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Pil1_0", Vector3(-9, 2.2, 9), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Pil1_1", Vector3(-9, 4.4, 9), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Pil1_2", Vector3(-9, 6.6, 9), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Ramp0", Vector3(-5.5, 16.0, -7.0), Vector3(7.28, 0.4, 3.5), "wood", Vector3(0, 0, 15.9))
+	add_platform("Ramp1", Vector3(7.5, 19.700000000000003, -3.0), Vector3(3.5, 0.4, 8.3), "wood", Vector3(-15.4, 0, 0))
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(4.5, 13.0, 0), Vector3(3.0, 0.4, 3.0), "x", 7.0, 2.0)
-	add_moving_platform("Move2", Vector3(-4.5, 17.0, -3), Vector3(3.0, 0.4, 3.0), "y", 5.0, 2.2)
-	add_moving_platform("Move3", Vector3(0, 21.0, 9), Vector3(3.0, 0.4, 3.0), "z", 5.0, 2.2)
+	add_moving_platform("Move1", Vector3(4.5, 14.0, 0), Vector3(3.0, 0.4, 3.0), "x", 7.0, 2.0)
+	add_moving_platform("Move2", Vector3(-4.5, 20.0, -3), Vector3(3.0, 0.4, 3.0), "y", 5.0, 2.2)
+	add_moving_platform("Move3", Vector3(0, 25.0, 9), Vector3(3.0, 0.4, 3.0), "z", 5.0, 2.2)
 
 	# --- bounce pads ---
-	add_bounce_pad("Pad1", Vector3(0, 9.0, 0), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
-	add_bounce_pad("Pad2", Vector3(-2, 15.0, -2), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
+	add_bounce_pad("Pad1", Vector3(0, 8.6, 0), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
+	add_bounce_pad("Pad2", Vector3(-2, 16.4, -2), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
 
 	# --- cannons ---
-	add_cannon("Cannon1", Vector3(6, 5.1, 5), 3.3, 13.0)
-	add_cannon("Cannon2", Vector3(-8, 11.7, -4), 3.3, 13.0)
-	add_cannon("Cannon3", Vector3(8, 18.3, 1), 3.3, 13.0)
+	add_cannon("Cannon1", Vector3(8, 5.8, 6), 3.2, 13.0)
+	add_cannon("Cannon2", Vector3(-9, 13.6, -5), 3.2, 13.0)
+	add_cannon("Cannon3", Vector3(9, 21.4, 1), 3.2, 13.0)
 
 	# --- buttons + exit ---
-	add_button("Button_I2", Vector3(-1, 6.9, 8))
-	add_button("Button_I5", Vector3(-2, 13.5, -8))
-	add_button("Button_I8", Vector3(2, 20.1, 7))
-	add_button("Button_I9", Vector3(-4, 22.3, 4))
-	add_exit("Exit", Vector3(0, 25.6, 0))
+	add_button("Button_I2", Vector3(-1, 8.3, 9))
+	add_button("Button_I5", Vector3(-2, 16.1, -9))
+	add_button("Button_I7", Vector3(9, 21.3, 1))
+	add_button("Button_I9", Vector3(-5, 26.5, 4))
+	add_exit("Exit", Vector3(0, 30.1, 0))
 
 	add_player(spawn_point)
 	add_lava(-13.0, 1.50)
-	add_camera(Vector3(0, 16, 24), Vector3(0, 13, 0))
+	add_camera(Vector3(0, 18, 28), Vector3(0, 15, 0))

@@ -149,11 +149,11 @@ Ring climb (~24 × 24 floor, ~28 m tall): a ring of platforms spiralling up arou
 **Level 8 - Catwalks:**
 Precision beams (~28 × 20 floor, ~21 m tall): four corner towers connected by long, thin catwalk beams at rising heights, plus a central elevator. 4 buttons (one on each beam), two cannons, lava (1.25 m/s). Tests balance and nerve.
 
-**Level 9 - The Helix:**
-Tight spiral (~20 × 20 floor, ~37 m tall): a single helix of small platforms winding high around the centre, with a vertical elevator and a bounce pad. 4 buttons, two cannons, lava (1.35 m/s). The tallest, most claustrophobic climb.
+**Level 9 - The Citadel:**
+Stepped stone keep (~30 × 30 floor, ~29 m tall): a ten-tier ziggurat (alternating stone and wood) that you climb tier by tier, ringed by four tall wood corner towers, with ramps up the faces for style. 4 buttons, three cannons, a bounce pad and a central elevator, lava (1.35 m/s). Blocky, Fortnite-build-battle geometry.
 
 **Level 10 - Sky Islands:**
-Floating isles (~30 × 30 floor, ~26 m tall): scattered islands at mixed heights over the lava, linked by three moving platforms and two bounce pads. 4 buttons, three cannons, lava (1.5 m/s). The most open, non-linear chamber.
+Chunky grass islands (~34 × 34 floor, ~32 m tall): ten thick, grass-topped floating islands at mixed heights over the lava, plus stone pillars, wooden ramps, an ice island and three moving platforms ferrying you between them. 4 buttons, three cannons, two bounce pads, lava (1.5 m/s). A Minecraft-style floating world — the most open, non-linear chamber.
 
 ---
 

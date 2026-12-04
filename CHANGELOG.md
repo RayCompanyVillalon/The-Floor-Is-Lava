@@ -12,8 +12,11 @@ Commit hashes are included in parentheses for traceability.
 ### Added
 - **Chambers 7–10** — four new chambers, each with a distinct identity: **The Pit** (a ring
   climb around a central void), **Catwalks** (long thin beams strung between four towers),
-  **The Helix** (a tall, tight spiral) and **Sky Islands** (scattered floating isles at mixed
-  heights). The game now has **10 chambers**.
+  **The Citadel** (a Fortnite-style stepped stone keep with ramps and wood towers) and
+  **Sky Islands** (a Minecraft-style world of chunky grass islands floating over the lava).
+  The game now has **10 chambers**.
+- **Platform colour variants** — stone, grass, wood, obsidian, gold and ice, and platforms can
+  now be **rotated** (used for ramps).
 
 ### Removed
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers
