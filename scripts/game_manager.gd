@@ -792,6 +792,89 @@ func _add_mesh(parent: Node3D, mesh: Mesh, color: Color, glow: bool = false):
 	mi.material_override = _mat(color, glow)
 	parent.add_child(mi)
 
+# ---- procedural pixel/plank textures (no external files) ----
+var _tex_cache: Dictionary = {}
+
+func _make_tex(kind: String) -> ImageTexture:
+	if _tex_cache.has(kind):
+		return _tex_cache[kind]
+	var n: int = 16
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(kind)
+	for y in range(n):
+		for x in range(n):
+			var c := Color(0.5, 0.5, 0.5)
+			match kind:
+				"grass":
+					var g: float = 0.58 + rng.randf_range(-0.08, 0.08)
+					c = Color(0.20, g, 0.15)
+					if rng.randf() < 0.12:
+						c = c.darkened(0.22)
+				"dirt":
+					var b: float = 0.42 + rng.randf_range(-0.06, 0.06)
+					c = Color(b, b * 0.68, b * 0.42)
+					if rng.randf() < 0.15:
+						c = c.darkened(0.16)
+				"stone":
+					var s: float = 0.52 + rng.randf_range(-0.08, 0.08)
+					c = Color(s, s, s * 1.04)
+					if rng.randf() < 0.10:
+						c = c.darkened(0.12)
+				"wood":
+					var w: float = 0.56 + rng.randf_range(-0.05, 0.05)
+					c = Color(w, w * 0.72, w * 0.42)
+					if y % 4 == 0:
+						c = c.darkened(0.30)
+				"brick":
+					c = Color(0.62, 0.31, 0.24)
+					var row: int = int(floor(y / 4.0))
+					var off: int = 4 if (row % 2 == 0) else 0
+					if y % 4 == 0 or (x + off) % 8 == 0:
+						c = Color(0.76, 0.73, 0.69)
+					c = c.darkened(rng.randf_range(-0.05, 0.05))
+				"metal":
+					var m: float = 0.57 + rng.randf_range(-0.03, 0.03)
+					c = Color(m, m, m * 1.06)
+					if x % 8 == 0 or y % 8 == 0:
+						c = c.darkened(0.22)
+					if x % 8 == 4 and y % 8 == 4:
+						c = Color(0.32, 0.32, 0.38)
+				"obsidian":
+					c = Color(0.16, 0.10, 0.24)
+					if rng.randf() < 0.12:
+						c = c.lightened(0.25)
+				"gold":
+					var gg: float = 0.78 + rng.randf_range(-0.06, 0.06)
+					c = Color(gg, gg * 0.82, 0.24)
+					if rng.randf() < 0.10:
+						c = c.darkened(0.14)
+				"ice":
+					var ii: float = 0.86 + rng.randf_range(-0.05, 0.05)
+					c = Color(0.62, ii, 1.0)
+				"pad":
+					c = Color(0.72, 0.18, 1.0)
+					var mx: int = max(abs(x - 8), abs(y - 8))
+					if mx >= 7:
+						c = Color(0.42, 0.06, 0.62)
+					elif mx <= 2:
+						c = Color(0.92, 0.62, 1.0)
+			img.set_pixel(x, y, c)
+	var tex := ImageTexture.create_from_image(img)
+	_tex_cache[kind] = tex
+	return tex
+
+func _tex_mat(kind: String, tile: Vector3) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color.WHITE
+	m.albedo_texture = _make_tex(kind)
+	m.uv1_scale = tile
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	return m
+
+func _is_tex_kind(kind: String) -> bool:
+	return kind in ["grass", "dirt", "stone", "wood", "brick", "metal", "obsidian", "gold", "ice"]
+
 func add_platform(name: String, pos: Vector3, size: Vector3, kind: String = "normal", rot: Vector3 = Vector3.ZERO):
 	var b := StaticBody3D.new()
 	b.name = name
@@ -805,22 +888,15 @@ func add_platform(name: String, pos: Vector3, size: Vector3, kind: String = "nor
 	b.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = size
-	var col := Color(0.35, 0.4, 0.5)
-	match kind:
-		"ice":
-			col = Color(0.62, 0.86, 1.0)
+	if _is_tex_kind(kind):
+		var mi := MeshInstance3D.new()
+		mi.mesh = bm
+		mi.material_override = _tex_mat(kind, Vector3(maxf(size.x, 1.0), maxf(size.y, 1.0), maxf(size.z, 1.0)))
+		b.add_child(mi)
+		if kind == "ice":
 			b.set_meta("ice", true)
-		"grass":
-			col = Color(0.30, 0.62, 0.28)
-		"stone":
-			col = Color(0.36, 0.37, 0.42)
-		"wood":
-			col = Color(0.55, 0.40, 0.24)
-		"obsidian":
-			col = Color(0.20, 0.12, 0.30)
-		"gold":
-			col = Color(0.85, 0.70, 0.25)
-	_add_mesh(b, bm, col)
+	else:
+		_add_mesh(b, bm, Color(0.35, 0.4, 0.5))
 	add_child(b)
 
 func add_bounce_pad(name: String, pos: Vector3, normal: Vector3, size: Vector3):
@@ -835,7 +911,14 @@ func add_bounce_pad(name: String, pos: Vector3, normal: Vector3, size: Vector3):
 	b.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = size
-	_add_mesh(b, bm, Color(0.72, 0.18, 1.0), true)  # vivid violet - distinct from ice/buttons/exit
+	var pad_mat := _tex_mat("pad", Vector3(maxf(size.x, 1.0), maxf(size.y, 1.0), maxf(size.z, 1.0)))
+	pad_mat.emission_enabled = true
+	pad_mat.emission = Color(0.72, 0.18, 1.0)
+	pad_mat.emission_energy_multiplier = 0.9
+	var pmi := MeshInstance3D.new()
+	pmi.mesh = bm
+	pmi.material_override = pad_mat
+	b.add_child(pmi)
 	b.set_meta("bounce_pad", true)
 	b.set_meta("normal", n)
 	add_child(b)
@@ -944,7 +1027,10 @@ func add_wall(name: String, pos: Vector3, size: Vector3):
 	b.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = size
-	_add_mesh(b, bm, Color(0.6, 0.5, 0.25))
+	var mi := MeshInstance3D.new()
+	mi.mesh = bm
+	mi.material_override = _tex_mat("wood", Vector3(maxf(size.x, 1.0), maxf(size.y, 1.0), maxf(size.z, 1.0)))
+	b.add_child(mi)
 	b.set_meta("climbable", true)
 	b.set_meta("half_height", size.y * 0.5)
 	add_child(b)
@@ -1607,26 +1693,24 @@ func build_level_8():
 
 func build_level_9():
 	level_name = "The Citadel"
-	buttons_needed = 4
+	buttons_needed = 3
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -22.0
-	camera_base_distance = 40.0
+	camera_base_distance = 38.0
 	camera_distance = camera_base_distance
 	camera_pitch = 0.42
 
-	# --- the citadel: a stepped stone keep with ramps and corner towers ---
-	add_platform("Ground", Vector3(0, 0, 0), Vector3(30, 1.0, 30), "stone")
-	add_platform("Tier0", Vector3(0, 2.2, 0), Vector3(16.0, 1.0, 16.0), "stone")
-	add_platform("Tier1", Vector3(0, 4.4, 0), Vector3(14.85, 1.0, 14.85), "wood")
-	add_platform("Tier2", Vector3(0, 6.6, 0), Vector3(13.7, 1.0, 13.7), "stone")
-	add_platform("Tier3", Vector3(0, 8.8, 0), Vector3(12.55, 1.0, 12.55), "wood")
-	add_platform("Tier4", Vector3(0, 11.0, 0), Vector3(11.4, 1.0, 11.4), "stone")
-	add_platform("Tier5", Vector3(0, 13.2, 0), Vector3(10.25, 1.0, 10.25), "wood")
-	add_platform("Tier6", Vector3(0, 15.4, 0), Vector3(9.1, 1.0, 9.1), "stone")
-	add_platform("Tier7", Vector3(0, 17.6, 0), Vector3(7.95, 1.0, 7.95), "wood")
-	add_platform("Tier8", Vector3(0, 19.8, 0), Vector3(6.8, 1.0, 6.8), "stone")
-	add_platform("Tier9", Vector3(0, 22.0, 0), Vector3(6.0, 1.0, 6.0), "wood")
-	add_platform("Top", Vector3(0, 24.2, 0), Vector3(7, 1.0, 7), "grass")
+	# --- the citadel: a stepped stone keep with ramps and wood towers ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(30, 1.0, 30), "grass")
+	add_platform("Tier0", Vector3(0, 2.2, 0), Vector3(16.0, 1.0, 16.0), "brick")
+	add_platform("Tier1", Vector3(0, 4.4, 0), Vector3(14.6, 1.0, 14.6), "wood")
+	add_platform("Tier2", Vector3(0, 6.6, 0), Vector3(13.2, 1.0, 13.2), "brick")
+	add_platform("Tier3", Vector3(0, 8.8, 0), Vector3(11.8, 1.0, 11.8), "wood")
+	add_platform("Tier4", Vector3(0, 11.0, 0), Vector3(10.4, 1.0, 10.4), "brick")
+	add_platform("Tier5", Vector3(0, 13.2, 0), Vector3(9.0, 1.0, 9.0), "wood")
+	add_platform("Tier6", Vector3(0, 15.4, 0), Vector3(7.6, 1.0, 7.6), "brick")
+	add_platform("Tier7", Vector3(0, 17.6, 0), Vector3(6.2, 1.0, 6.2), "wood")
+	add_platform("Top", Vector3(0, 19.8, 0), Vector3(7, 1.0, 7), "metal")
 	add_platform("C0_0", Vector3(-12, 2.2, -12), Vector3(3.5, 0.6, 3.5), "wood")
 	add_platform("C0_1", Vector3(-12, 4.4, -12), Vector3(3.5, 0.6, 3.5), "wood")
 	add_platform("C0_2", Vector3(-12, 6.6, -12), Vector3(3.5, 0.6, 3.5), "wood")
@@ -1639,85 +1723,86 @@ func build_level_9():
 	add_platform("C3_0", Vector3(-12, 2.2, 12), Vector3(3.5, 0.6, 3.5), "wood")
 	add_platform("C3_1", Vector3(-12, 4.4, 12), Vector3(3.5, 0.6, 3.5), "wood")
 	add_platform("C3_2", Vector3(-12, 6.6, 12), Vector3(3.5, 0.6, 3.5), "wood")
-	add_platform("Ramp0", Vector3(13.1, 3.85, 0.0), Vector3(11.87, 0.4, 4.0), "wood", Vector3(0, 0, 145.6))
-	add_platform("Ramp1", Vector3(-13.1, 3.85, 0.0), Vector3(11.87, 0.4, 4.0), "wood", Vector3(0, 0, 34.4))
-	add_platform("Ramp2", Vector3(0.0, 3.85, 13.1), Vector3(4.0, 0.4, 11.87), "wood", Vector3(-145.6, 0, 0))
-	add_platform("Ramp3", Vector3(0.0, 3.85, -13.1), Vector3(4.0, 0.4, 11.87), "wood", Vector3(-34.4, 0, 0))
+	add_platform("Ramp0", Vector3(14.1, 3.8, 0.0), Vector3(11.7, 0.4, 4.5), "wood", Vector3(0, 0, 146.9))
+	add_platform("Ramp1", Vector3(-14.1, 3.8, 0.0), Vector3(11.7, 0.4, 4.5), "wood", Vector3(0, 0, 33.1))
+	add_platform("Ramp2", Vector3(0.0, 3.8, 14.1), Vector3(4.5, 0.4, 11.7), "wood", Vector3(-146.9, 0, 0))
+	add_platform("Ramp3", Vector3(0.0, 3.8, -14.1), Vector3(4.5, 0.4, 11.7), "wood", Vector3(-33.1, 0, 0))
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(0, 12.0, 0), Vector3(3.0, 0.4, 3.0), "y", 6.0, 2.2)
+	add_moving_platform("Move1", Vector3(0, 11.0, 0), Vector3(3.0, 0.4, 3.0), "y", 5.0, 2.0)
 
 	# --- bounce pads ---
-	add_bounce_pad("Pad1", Vector3(12, 2.6, 0), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
+	add_bounce_pad("Pad1", Vector3(13, 2.6, 0), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
 
 	# --- cannons ---
-	add_cannon("Cannon1", Vector3(0, 9.3, 7.2), 3.0, 13.0)
-	add_cannon("Cannon2", Vector3(-9, 7.3, 9), 3.0, 13.0)
-	add_cannon("Cannon3", Vector3(0, 17.1, -7.2), 3.0, 13.0)
+	add_cannon("Cannon1", Vector3(0, 7.6, 0), 3.8, 12.0)
+	add_cannon("Cannon2", Vector3(0, 14.2, 0), 3.8, 12.0)
 
 	# --- buttons + exit ---
-	add_button("Button_Tier2", Vector3(0, 7.1, 0))
-	add_button("Button_Tier5", Vector3(0, 13.7, 0))
-	add_button("Button_C0_2", Vector3(-12, 7.1, -12))
-	add_button("Button_C2_2", Vector3(12, 7.1, 12))
-	add_exit("Exit", Vector3(0, 25.7, 0))
+	add_button("Button_Tier1", Vector3(0, 5.15, 0))
+	add_button("Button_Tier4", Vector3(0, 11.75, 0))
+	add_button("Button_C0_2", Vector3(-12, 7.15, -12))
+	add_exit("Exit", Vector3(0, 21.9, 0))
 
 	add_player(spawn_point)
-	add_lava(-12.0, 1.35)
-	add_camera(Vector3(0, 16, 24), Vector3(0, 13, 0))
+	add_lava(-12.0, 0.90)
+	add_camera(Vector3(0, 13, 20), Vector3(0, 11, 0))
 
 func build_level_10():
 	level_name = "Sky Islands"
-	buttons_needed = 4
+	buttons_needed = 3
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -23.0
-	camera_base_distance = 42.0
+	camera_base_distance = 40.0
 	camera_distance = camera_base_distance
 	camera_pitch = 0.42
 
 	# --- sky islands: chunky grass islands floating over the lava ---
 	add_platform("Ground", Vector3(0, 0, 0), Vector3(34, 1.0, 34), "stone")
-	add_platform("I0", Vector3(0, 2.6, 0), Vector3(9, 1.4, 9), "grass")
-	add_platform("I1", Vector3(8, 5.2, 6), Vector3(7, 1.4, 7), "grass")
-	add_platform("I2", Vector3(-1, 7.8, 9), Vector3(6, 1.4, 6), "grass")
-	add_platform("I3", Vector3(-8, 10.4, 4), Vector3(6, 1.4, 6), "grass")
-	add_platform("I4", Vector3(-9, 13.0, -5), Vector3(6, 1.4, 6), "stone")
-	add_platform("I5", Vector3(-2, 15.6, -9), Vector3(6, 1.4, 6), "grass")
-	add_platform("I6", Vector3(6, 18.2, -7), Vector3(6, 1.4, 6), "grass")
-	add_platform("I7", Vector3(9, 20.8, 1), Vector3(6, 1.4, 6), "ice")
-	add_platform("I8", Vector3(2, 23.4, 7), Vector3(6, 1.4, 6), "grass")
-	add_platform("I9", Vector3(-5, 26.0, 4), Vector3(6, 1.4, 6), "grass")
-	add_platform("Top", Vector3(0, 28.6, 0), Vector3(7, 1.0, 7), "gold")
-	add_platform("Pil0_0", Vector3(9, 2.2, -9), Vector3(3.0, 0.6, 3.0), "stone")
-	add_platform("Pil0_1", Vector3(9, 4.4, -9), Vector3(3.0, 0.6, 3.0), "stone")
-	add_platform("Pil0_2", Vector3(9, 6.6, -9), Vector3(3.0, 0.6, 3.0), "stone")
-	add_platform("Pil1_0", Vector3(-9, 2.2, 9), Vector3(3.0, 0.6, 3.0), "stone")
-	add_platform("Pil1_1", Vector3(-9, 4.4, 9), Vector3(3.0, 0.6, 3.0), "stone")
-	add_platform("Pil1_2", Vector3(-9, 6.6, 9), Vector3(3.0, 0.6, 3.0), "stone")
-	add_platform("Ramp0", Vector3(-5.5, 16.0, -7.0), Vector3(7.28, 0.4, 3.5), "wood", Vector3(0, 0, 15.9))
-	add_platform("Ramp1", Vector3(7.5, 19.700000000000003, -3.0), Vector3(3.5, 0.4, 8.3), "wood", Vector3(-15.4, 0, 0))
+	add_platform("I0", Vector3(0, 2.6, 0), Vector3(9, 0.5, 9), "grass")
+	add_platform("I0d", Vector3(0, 1.9, 0), Vector3(8.5, 0.9, 8.5), "dirt")
+	add_platform("I1", Vector3(8, 5.2, 6), Vector3(7, 0.5, 7), "grass")
+	add_platform("I1d", Vector3(8, 4.5, 6), Vector3(6.5, 0.9, 6.5), "dirt")
+	add_platform("I2", Vector3(-1, 7.8, 9), Vector3(6, 0.5, 6), "grass")
+	add_platform("I2d", Vector3(-1, 7.1, 9), Vector3(5.5, 0.9, 5.5), "dirt")
+	add_platform("I3", Vector3(-8, 10.4, 4), Vector3(6, 0.5, 6), "grass")
+	add_platform("I3d", Vector3(-8, 9.7, 4), Vector3(5.5, 0.9, 5.5), "dirt")
+	add_platform("I4", Vector3(-9, 13.0, -5), Vector3(6, 0.5, 6), "grass")
+	add_platform("I4d", Vector3(-9, 12.3, -5), Vector3(5.5, 0.9, 5.5), "dirt")
+	add_platform("I5", Vector3(-2, 15.6, -9), Vector3(6, 0.5, 6), "grass")
+	add_platform("I5d", Vector3(-2, 14.9, -9), Vector3(5.5, 0.9, 5.5), "dirt")
+	add_platform("I6", Vector3(6, 18.2, -7), Vector3(6, 0.5, 6), "grass")
+	add_platform("I6d", Vector3(6, 17.5, -7), Vector3(5.5, 0.9, 5.5), "dirt")
+	add_platform("I7", Vector3(7, 20.8, -1), Vector3(6, 0.5, 6), "grass")
+	add_platform("I7d", Vector3(7, 20.1, -1), Vector3(5.5, 0.9, 5.5), "dirt")
+	add_platform("Top", Vector3(0, 23.4, 0), Vector3(7, 1.0, 7), "grass")
+	add_platform("Pil0_0", Vector3(10, 2.2, -10), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Pil0_1", Vector3(10, 4.4, -10), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Pil0_2", Vector3(10, 6.6, -10), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Pil1_0", Vector3(-10, 2.2, 10), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Pil1_1", Vector3(-10, 4.4, 10), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Pil1_2", Vector3(-10, 6.6, 10), Vector3(3.0, 0.6, 3.0), "stone")
+	add_platform("Ramp0", Vector3(-5.5, 14.7, -7.0), Vector3(7.34, 0.4, 3.5), "wood", Vector3(0, 0, 17.4))
+	add_platform("Ramp1", Vector3(2.0, 17.1, -8.0), Vector3(8.41, 0.4, 3.5), "wood", Vector3(0, 0, 18.0))
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(4.5, 14.0, 0), Vector3(3.0, 0.4, 3.0), "x", 7.0, 2.0)
-	add_moving_platform("Move2", Vector3(-4.5, 20.0, -3), Vector3(3.0, 0.4, 3.0), "y", 5.0, 2.2)
-	add_moving_platform("Move3", Vector3(0, 25.0, 9), Vector3(3.0, 0.4, 3.0), "z", 5.0, 2.2)
+	add_moving_platform("Move1", Vector3(4.5, 11.5, 0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
+	add_moving_platform("Move2", Vector3(-4.0, 17.0, -3), Vector3(3.0, 0.4, 3.0), "y", 4.0, 2.0)
 
 	# --- bounce pads ---
 	add_bounce_pad("Pad1", Vector3(0, 8.6, 0), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
 	add_bounce_pad("Pad2", Vector3(-2, 16.4, -2), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
 
 	# --- cannons ---
-	add_cannon("Cannon1", Vector3(8, 5.8, 6), 3.2, 13.0)
-	add_cannon("Cannon2", Vector3(-9, 13.6, -5), 3.2, 13.0)
-	add_cannon("Cannon3", Vector3(9, 21.4, 1), 3.2, 13.0)
+	add_cannon("Cannon1", Vector3(8, 5.95, 6), 4.0, 11.0)
+	add_cannon("Cannon2", Vector3(-2, 16.35, -9), 4.0, 11.0)
 
 	# --- buttons + exit ---
 	add_button("Button_I2", Vector3(-1, 8.3, 9))
-	add_button("Button_I5", Vector3(-2, 16.1, -9))
-	add_button("Button_I7", Vector3(9, 21.3, 1))
-	add_button("Button_I9", Vector3(-5, 26.5, 4))
-	add_exit("Exit", Vector3(0, 30.1, 0))
+	add_button("Button_I4", Vector3(-9, 13.5, -5))
+	add_button("Button_I6", Vector3(6, 18.7, -7))
+	add_exit("Exit", Vector3(0, 25.5, 0))
 
 	add_player(spawn_point)
-	add_lava(-13.0, 1.50)
-	add_camera(Vector3(0, 18, 28), Vector3(0, 15, 0))
+	add_lava(-13.0, 1.00)
+	add_camera(Vector3(0, 15, 23), Vector3(0, 13, 0))

@@ -17,12 +17,18 @@ Commit hashes are included in parentheses for traceability.
   The game now has **10 chambers**.
 - **Platform colour variants** — stone, grass, wood, obsidian, gold and ice, and platforms can
   now be **rotated** (used for ramps).
+- **Procedural block textures** (no external files) — pixel **grass / dirt / stone / wood** for
+  Minecraft-style builds and plank **wood / brick / metal** for Fortnite-style builds, plus a
+  patterned **bounce-pad** texture. All use nearest-neighbour filtering for a blocky look.
 
 ### Removed
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers
   7–10 were rebuilt from scratch without it.
 
 ### Changed
+- **Chambers 9 & 10 retuned and re-themed** — buttons now sit *on top* of the blocks (they
+  were hidden inside the thick islands), lava slowed, fewer cannons/buttons. Chamber 9 uses
+  Fortnite **brick/wood/metal**, chamber 10 uses Minecraft **grass-over-dirt** islands.
 - **`F11` toggles fullscreen.**
 - **Mouse is captured during play** so the cursor can't drift onto another monitor; camera
   orbit still works with right-drag.
