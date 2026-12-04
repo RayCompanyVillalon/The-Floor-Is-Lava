@@ -61,7 +61,7 @@ const AIR_FRICTION: float = 1.5
 const ICE_ACCEL: float = 8.0         # very little grip on ice
 const ICE_FRICTION: float = 1.2      # almost no friction on ice
 const BOUNCE_PAD_SPEED: float = 18.0  # launch speed off a bounce pad (2x the old bounce)
-const DASH_SPEED: float = 17.0       # Shift dash burst speed (camera-relative)
+const DASH_SPEED: float = 24.0       # Shift dash burst speed (camera-relative)
 const DASH_COOLDOWN: float = 0.7
 const GRAVITY: float = 18.0
 const JUMP_VELOCITY: float = 11.0         # first jump: higher, snappier arc
@@ -366,6 +366,14 @@ func _run_selftest():
 
 	# ---- cannon test (if the level has any) ----
 	if cannons.size() > 0:
+		var c0: Node3D = cannons[0]
+		var h0: Node3D = c0.get_node_or_null("Head")
+		if h0:
+			for i in range(15):
+				await get_tree().physics_frame
+			var aim: Vector3 = -h0.global_transform.basis.z
+			var want: Vector3 = (player.position + Vector3(0, 0.4, 0) - h0.global_position).normalized()
+			print("[test] cannon barrel aim dot=%.2f (expect ~1.0)" % aim.dot(want))
 		var peak_balls := 0
 		for i in range(240):
 			await get_tree().physics_frame
@@ -534,12 +542,19 @@ func update_game(delta: float):
 			var pn: Vector3 = obj.get_meta("normal", Vector3.UP)
 			player.velocity = pn.normalized() * BOUNCE_PAD_SPEED
 
-	# ---- cannons fire balls at the player; balls knock you away
+	# ---- cannons aim their barrel at the player and fire along it
 	for c in cannons:
+		var head: Node3D = c.get_node_or_null("Head")
+		if head and player:
+			var target: Vector3 = player.position + Vector3(0, 0.4, 0)
+			var to_t: Vector3 = target - head.global_position
+			# look_at fails when the target is straight up/down; guard against it
+			if to_t.length() > 0.5 and Vector2(to_t.x, to_t.z).length() > 0.15:
+				head.look_at(target, Vector3.UP)
 		var t: float = c.get_meta("timer", 0.0) + delta
 		if t >= c.get_meta("interval", 3.0):
 			t = 0.0
-			fire_ball(c)
+			fire_ball(c, head)
 		c.set_meta("timer", t)
 	for b in projectiles.duplicate():
 		if not is_instance_valid(b):
@@ -849,16 +864,21 @@ func add_cannon(name: String, pos: Vector3, interval: float, speed: float):
 	base.mesh = bm
 	base.material_override = _mat(Color(0.25, 0.27, 0.32))
 	n.add_child(base)
+	# rotating head - the barrel pivots to track the player
+	var head := Node3D.new()
+	head.name = "Head"
+	head.position = Vector3(0, 0.3, 0)
+	n.add_child(head)
 	var barrel := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.16
 	cm.bottom_radius = 0.22
 	cm.height = 1.3
 	barrel.mesh = cm
-	barrel.rotation_degrees = Vector3(90, 0, 0)
-	barrel.position = Vector3(0, 0.3, 0.55)
+	barrel.rotation_degrees = Vector3(-90, 0, 0)   # barrel axis points along -Z (forward)
+	barrel.position = Vector3(0, 0, -0.55)
 	barrel.material_override = _mat(Color(0.95, 0.35, 0.15), true)
-	n.add_child(barrel)
+	head.add_child(barrel)
 	n.set_meta("is_cannon", true)
 	n.set_meta("interval", interval)
 	n.set_meta("speed", speed)
@@ -866,13 +886,17 @@ func add_cannon(name: String, pos: Vector3, interval: float, speed: float):
 	add_child(n)
 	cannons.append(n)
 
-func fire_ball(c: Node3D):
-	var from: Vector3 = c.position + Vector3(0, 0.5, 0)
-	var to: Vector3 = player.position + Vector3(0, 0.4, 0)
-	var dir: Vector3 = (to - from).normalized()
+func fire_ball(c: Node3D, head: Node3D = null):
+	var from: Vector3 = c.global_position + Vector3(0, 0.5, 0)
+	var dir: Vector3
+	if head:
+		dir = -head.global_transform.basis.z          # fire along the barrel's facing
+	else:
+		dir = (player.position + Vector3(0, 0.4, 0)) - from
+	dir = dir.normalized()
 	var b := Area3D.new()
 	b.name = "Ball"
-	b.position = from
+	b.position = from + dir * 0.7
 	var cs := CollisionShape3D.new()
 	var sp := SphereShape3D.new()
 	sp.radius = 0.35
@@ -998,7 +1022,7 @@ func add_lava(start_y: float, speed: float):
 
 func add_camera(pos: Vector3, target: Vector3):
 	var c := Camera3D.new()
-	c.name = "Camera"
+	c.name = "Camera3D"
 	c.position = pos
 	c.fov = 70.0
 	c.near = 0.1

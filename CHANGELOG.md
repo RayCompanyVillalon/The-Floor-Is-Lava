@@ -9,6 +9,11 @@ Commit hashes are included in parentheses for traceability.
 
 ## [Unreleased]
 
+### Changed
+- **Dash speed increased** — `Shift` boost raised from 17 → **24 m/s**. (`DASH_SPEED`)
+- **Cannons now aim** — each cannon's barrel rotates to **track the player** and fires along
+  the barrel's facing (was static, firing from a fixed pose).
+
 ### Planned
 - Additional chambers beyond 6
 - More cannon/pad placement variety (circular and timed paths)

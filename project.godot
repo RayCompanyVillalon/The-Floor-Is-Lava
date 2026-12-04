@@ -1,5 +1,6 @@
+; Project was converted by built-in tool to Godot 4
 ; Engine configuration for "The Floor Is Lava"
-config_version=4
+config_version=5
 
 [application]
 config/name="The Floor Is Lava"
