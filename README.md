@@ -1,9 +1,15 @@
+🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/)**
+
 # The Floor Is Lava
 
 A 3D platforming survival game built with **Godot 4.7.2** (GDScript). Escape a series of
 vertical test chambers while the lava rises beneath you.
 
 ## Play
+
+**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/>
+
+Run it locally:
 
 ```bash
 ./run.sh
