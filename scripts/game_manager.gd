@@ -346,6 +346,17 @@ func _run_selftest():
 	lava_started = false
 	for c in cannons:
 		c.set_meta("interval", 99999.0)
+	# can the player move from the actual spawn?
+	var sp0: Vector3 = player.position
+	for i in range(6):
+		await get_tree().physics_frame
+	var settle := player.position
+	Input.action_press("move_forward")
+	for i in range(40):
+		await get_tree().physics_frame
+	Input.action_release("move_forward")
+	var moved: float = Vector2(player.position.x - settle.x, player.position.z - settle.z).length()
+	print("[test] spawn=%s move-from-spawn=%.2f m (expect > 1)" % [str(sp0.snapped(Vector3(0.1, 0.1, 0.1))), moved])
 	# move to a clear column of the chamber (no platform overhead) for the jump tests
 	player.position = Vector3(4, 1.0, 4)
 	player.velocity = Vector3.ZERO
@@ -1808,7 +1819,7 @@ func build_level_8():
 func build_level_9():
 	level_name = "The Citadel"
 	buttons_needed = 3
-	spawn_point = Vector3(0, 1.0, 0)
+	spawn_point = Vector3(14, 1.0, 0)
 	fall_limit = -22.0
 	camera_base_distance = 38.0
 	camera_distance = camera_base_distance
@@ -1865,7 +1876,7 @@ func build_level_9():
 func build_level_10():
 	level_name = "Sky Islands"
 	buttons_needed = 3
-	spawn_point = Vector3(0, 1.0, 0)
+	spawn_point = Vector3(0, 3.6, 0)
 	fall_limit = -23.0
 	camera_base_distance = 40.0
 	camera_distance = camera_base_distance

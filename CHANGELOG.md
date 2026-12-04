@@ -30,6 +30,11 @@ Commit hashes are included in parentheses for traceability.
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers
   7–10 were rebuilt from scratch without it.
 
+### Fixed
+- **Chamber 10 spawn** — the player spawned wedged between the ground and the first island's
+  dirt block and couldn't move. The spawn now sits on top of the first island; chamber 9's
+  spawn was also moved clear of its base tier.
+
 ### Changed
 - **Chambers 9 & 10 retuned and re-themed** — buttons now sit *on top* of the blocks (they
   were hidden inside the thick islands), lava slowed, fewer cannons/buttons. Chamber 9 uses
