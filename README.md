@@ -117,6 +117,13 @@ Dying shows a souls-style **"YOU DIED"** title — large, dark-red, letter-on-bl
 in over a dimmed screen — plus a low tolling gong. The HUD hides during the death fade and
 the chamber restarts a few seconds later.
 
+## Win screen
+
+Clearing a chamber fades in a big **orange**, souls-style **"YOU WIN"** title (Cinzel) over a
+dimmed screen, with a sub-line naming the chamber. Clearing the **10th and final** chamber shows
+**"CONGRATULATIONS — You escaped every chamber."**, then the game **closes itself out** a few
+seconds later. The HUD and controls panel hide during the win fade.
+
 ## Credits & licenses
 
 - **Fonts:** [Cinzel](https://fonts.google.com/specimen/Cinzel) (SIL OFL 1.1) for the "YOU DIED"

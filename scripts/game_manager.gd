@@ -96,12 +96,19 @@ var death_overlay: ColorRect = null
 var death_sfx: AudioStreamPlayer = null
 var souls_font: Font = null
 var death_fade: float = 0.0
+var win_label: Label = null
+var win_sub_label: Label = null
+var win_overlay: ColorRect = null
+var win_fade: float = 0.0
+var game_finished: bool = false
 
 # ------------------------------------------------------------------ setup
 
 var _dbg_t: float = 0.0
 var _shot_frames: int = -1
 var _dieshot: bool = false
+var _winshot: bool = false
+var _winshot_final: bool = false
 
 func _ready():
 	print("=== The Floor Is Lava - v1.0 ===")
@@ -121,10 +128,21 @@ func _ready():
 		elif a == "--dieshot":
 			_shot_frames = 0
 			_dieshot = true
+		elif a == "--winshot":
+			_shot_frames = 0
+			_winshot = true
+		elif a == "--finalshot":
+			_shot_frames = 0
+			_winshot = true
+			_winshot_final = true
 	current_level = start_level
 	load_level(start_level)
 	if args.has("--selftest"):
 		_run_selftest()
+	if args.has("--endtest"):
+		current_level = total_levels - 1
+		complete_level()
+		transition_timer = 1.0
 
 func setup_input():
 	_add_action("move_left", [KEY_A, KEY_LEFT])
@@ -199,6 +217,46 @@ func setup_ui():
 	death_sfx.volume_db = -3.0
 	add_child(death_sfx)
 
+	# WIN overlay
+	win_overlay = ColorRect.new()
+	win_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	win_overlay.color = Color(0, 0, 0, 0)
+	win_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(win_overlay)
+
+	# "YOU WIN" title (orange, souls-style serif)
+	win_label = Label.new()
+	win_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	win_label.offset_top = -60
+	win_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	win_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	win_label.add_theme_font_size_override("font_size", 110)
+	win_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.08))
+	win_label.add_theme_constant_override("outline_size", 10)
+	win_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	win_label.text = "YOU WIN"
+	win_label.visible = false
+	win_label.modulate = Color(1, 1, 1, 0)
+	if souls_font:
+		win_label.add_theme_font_override("font", souls_font)
+	layer.add_child(win_label)
+
+	win_sub_label = Label.new()
+	win_sub_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	win_sub_label.offset_top = 90
+	win_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	win_sub_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	win_sub_label.add_theme_font_size_override("font_size", 30)
+	win_sub_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.55))
+	win_sub_label.add_theme_constant_override("outline_size", 6)
+	win_sub_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	win_sub_label.text = ""
+	win_sub_label.visible = false
+	win_sub_label.modulate = Color(1, 1, 1, 0)
+	if souls_font:
+		win_sub_label.add_theme_font_override("font", souls_font)
+	layer.add_child(win_sub_label)
+
 	hud = Label.new()
 	hud.position = Vector2(24, 16)
 	hud.add_theme_font_size_override("font_size", 20)
@@ -259,6 +317,11 @@ func _process(delta: float):
 		_shot_frames += 1
 		if _dieshot and _shot_frames == 20:
 			kill_player("debug")
+		if _winshot and _shot_frames == 20:
+			if _winshot_final:
+				current_level = total_levels - 1
+			complete_level()
+			win_fade = 1.0
 		if _shot_frames == 110:
 			await RenderingServer.frame_post_draw
 			var img := get_viewport().get_texture().get_image()
@@ -279,8 +342,20 @@ func _process(delta: float):
 				hide_death_screen()
 				respawn_player()
 		GameState.LEVEL_COMPLETE:
+			win_fade = min(1.0, win_fade + delta / 1.1)
+			if win_overlay:
+				win_overlay.color = Color(0, 0, 0, 0.55 * win_fade)
+			if win_label:
+				win_label.modulate = Color(1, 1, 1, win_fade)
+			if win_sub_label:
+				win_sub_label.modulate = Color(1, 1, 1, max(0.0, (win_fade - 0.35) / 0.65))
 			transition_timer -= delta
 			if transition_timer <= 0:
+				if game_finished:
+					print("=== CONGRATULATIONS - ALL CHAMBERS CLEARED ===")
+					get_tree().quit()
+					return
+				hide_win_screen()
 				advance_level()
 
 func _physics_process(delta: float):
@@ -723,7 +798,8 @@ func update_hud():
 	if not hud:
 		return
 	var dying := current_state == GameState.GAME_OVER
-	hud.visible = not dying
+	var winning := current_state == GameState.LEVEL_COMPLETE
+	hud.visible = not dying and not winning
 	var status := ""
 	match current_state:
 		GameState.GAME_OVER: status = "  <DEAD>"
@@ -736,7 +812,7 @@ func update_hud():
 		buttons_pressed, buttons_needed, int(stamina), jumps_left, climb_txt, dash_txt, status
 	]
 	if controls_panel:
-		controls_panel.visible = show_help and not dying
+		controls_panel.visible = show_help and not dying and not winning
 		if controls_panel.visible:
 			controls_panel.position = Vector2(24, get_viewport().get_visible_rect().size.y - controls_panel.size.y - 24)
 	if debug_label:
@@ -804,9 +880,36 @@ func respawn_player():
 
 func complete_level():
 	print("Level ", current_level + 1, " complete in ", snapped(level_time, 0.1), "s!")
-	message = "Chamber %d cleared!" % (current_level + 1)
+	message = ""
+	game_finished = (current_level + 1 >= total_levels)
+	win_fade = 0.0
+	if win_label:
+		win_label.text = "YOU WIN"
+		win_label.visible = true
+		win_label.modulate = Color(1, 1, 1, 0)
+	if win_sub_label:
+		if game_finished:
+			win_sub_label.text = "CONGRATULATIONS\nYou escaped every chamber."
+			win_sub_label.visible = true
+			win_sub_label.modulate = Color(1, 1, 1, 0)
+		else:
+			win_sub_label.text = "Chamber %d of %d cleared" % [current_level + 1, total_levels]
+			win_sub_label.visible = true
+			win_sub_label.modulate = Color(1, 1, 1, 0)
 	current_state = GameState.LEVEL_COMPLETE
-	transition_timer = 1.6
+	if game_finished:
+		transition_timer = 6.0     # read the ending, then the game closes itself
+	else:
+		transition_timer = 2.0
+
+func hide_win_screen():
+	win_fade = 0.0
+	for l in [win_label, win_sub_label]:
+		if l:
+			l.visible = false
+			l.modulate = Color(1, 1, 1, 0)
+	if win_overlay:
+		win_overlay.color = Color(0, 0, 0, 0)
 
 func advance_level():
 	message = ""

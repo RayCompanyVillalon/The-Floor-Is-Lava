@@ -25,6 +25,9 @@ Commit hashes are included in parentheses for traceability.
   and the **bounce-pad** pattern.
 - **Minecraft-style pixel font** (Silkscreen) for all HUD/text, plus a **bottom-left controls
   panel** listing every control and ability (toggle with `K`).
+- **Win screen** — clearing a chamber now fades in a big orange, Souls-style **"YOU WIN"**
+  title (Cinzel) with a sub-line naming the chamber; clearing the **10th** chamber shows
+  **"CONGRATULATIONS — You escaped every chamber."** and then **quits the game**.
 
 ### Removed
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers
