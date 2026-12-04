@@ -859,6 +859,53 @@ func _make_tex(kind: String) -> ImageTexture:
 						c = Color(0.42, 0.06, 0.62)
 					elif mx <= 2:
 						c = Color(0.92, 0.62, 1.0)
+				"ladder":
+					c = Color(0.18, 0.12, 0.07)                    # dark backdrop
+					if (x >= 2 and x <= 4) or (x >= 11 and x <= 13):
+						c = Color(0.62, 0.45, 0.24)            # two vertical rails
+					if (y % 4) < 2:
+						c = Color(0.68, 0.50, 0.27)            # horizontal rungs
+					c = c.darkened(rng.randf_range(0.0, 0.12))
+				"lava":
+					var t: float = rng.randf()
+					if t < 0.22:
+						c = Color(1.0, 0.88, 0.30)
+					elif t < 0.60:
+						c = Color(1.0, 0.45, 0.06)
+					else:
+						c = Color(0.78, 0.13, 0.02)
+					if rng.randf() < 0.18:
+						c = c.darkened(0.45)
+				"button":
+					c = Color(1.0, 0.35, 0.2)
+					var bm2: int = max(abs(x - 8), abs(y - 8))
+					if bm2 >= 7:
+						c = Color(0.50, 0.12, 0.06)
+					elif bm2 <= 3:
+						c = Color(1.0, 0.78, 0.32)
+				"exit":
+					c = Color(0.90, 0.85, 0.30)
+					if x % 8 == 0 or y % 8 == 0:
+						c = c.darkened(0.35)
+					if (y % 8) < 2 and x > 4 and x < 12:
+						c = c.darkened(0.22)
+				"ball":
+					c = Color(0.25, 0.70, 1.0)
+					if x % 8 == 0 or y % 8 == 0:
+						c = Color(0.12, 0.42, 0.72)
+					c = c.lightened(rng.randf_range(0.0, 0.06))
+				"mover":
+					c = Color(0.95, 0.72, 0.20)
+					if ((x + y) % 8) < 4:
+						c = c.darkened(0.30)
+					if x % 16 == 0 or y % 16 == 0:
+						c = c.darkened(0.2)
+				"panel":
+					c = Color(0.36, 0.41, 0.50)
+					if x % 8 == 0 or y % 8 == 0:
+						c = c.darkened(0.20)
+					if x % 8 == 4 and y % 8 == 4:
+						c = c.lightened(0.10)
 			img.set_pixel(x, y, c)
 	var tex := ImageTexture.create_from_image(img)
 	_tex_cache[kind] = tex
@@ -888,15 +935,13 @@ func add_platform(name: String, pos: Vector3, size: Vector3, kind: String = "nor
 	b.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = size
-	if _is_tex_kind(kind):
-		var mi := MeshInstance3D.new()
-		mi.mesh = bm
-		mi.material_override = _tex_mat(kind, Vector3(maxf(size.x, 1.0), maxf(size.y, 1.0), maxf(size.z, 1.0)))
-		b.add_child(mi)
-		if kind == "ice":
-			b.set_meta("ice", true)
-	else:
-		_add_mesh(b, bm, Color(0.35, 0.4, 0.5))
+	var tkind: String = "panel" if kind == "normal" else kind
+	var mi := MeshInstance3D.new()
+	mi.mesh = bm
+	mi.material_override = _tex_mat(tkind, Vector3(maxf(size.x, 1.0), maxf(size.y, 1.0), maxf(size.z, 1.0)))
+	b.add_child(mi)
+	if kind == "ice":
+		b.set_meta("ice", true)
 	add_child(b)
 
 func add_bounce_pad(name: String, pos: Vector3, normal: Vector3, size: Vector3):
@@ -967,7 +1012,7 @@ func add_cannon(name: String, pos: Vector3, interval: float, speed: float):
 	bm.bottom_radius = 0.62
 	bm.height = 0.8
 	base.mesh = bm
-	base.material_override = _mat(Color(0.25, 0.27, 0.32))
+	base.material_override = _tex_mat("metal", Vector3(2.0, 1.0, 2.0))
 	n.add_child(base)
 	# rotating head - the barrel pivots to track the player
 	var head := Node3D.new()
@@ -982,7 +1027,11 @@ func add_cannon(name: String, pos: Vector3, interval: float, speed: float):
 	barrel.mesh = cm
 	barrel.rotation_degrees = Vector3(-90, 0, 0)   # barrel axis points along -Z (forward)
 	barrel.position = Vector3(0, 0, -0.55)
-	barrel.material_override = _mat(Color(0.95, 0.35, 0.15), true)
+	var bmat := _tex_mat("metal", Vector3(1.0, 3.0, 1.0))
+	bmat.albedo_color = Color(1.0, 0.65, 0.35)      # orange-tinted metal barrel
+	bmat.emission_enabled = true
+	bmat.emission = Color(0.6, 0.22, 0.05)
+	barrel.material_override = bmat
 	head.add_child(barrel)
 	n.set_meta("is_cannon", true)
 	n.set_meta("interval", interval)
@@ -1029,7 +1078,7 @@ func add_wall(name: String, pos: Vector3, size: Vector3):
 	bm.size = size
 	var mi := MeshInstance3D.new()
 	mi.mesh = bm
-	mi.material_override = _tex_mat("wood", Vector3(maxf(size.x, 1.0), maxf(size.y, 1.0), maxf(size.z, 1.0)))
+	mi.material_override = _tex_mat("ladder", Vector3(1.0, maxf(1.0, size.y / 1.2), 1.0))
 	b.add_child(mi)
 	b.set_meta("climbable", true)
 	b.set_meta("half_height", size.y * 0.5)
@@ -1047,7 +1096,10 @@ func add_moving_platform(name: String, pos: Vector3, size: Vector3, axis: String
 	b.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = size
-	_add_mesh(b, bm, Color(0.95, 0.72, 0.2))  # amber
+	var mvmi := MeshInstance3D.new()
+	mvmi.mesh = bm
+	mvmi.material_override = _tex_mat("mover", Vector3(maxf(size.x, 1.0), maxf(size.y, 1.0), maxf(size.z, 1.0)))
+	b.add_child(mvmi)  # amber hazard-textured mover
 	b.set_meta("mp_axis", axis)
 	b.set_meta("mp_dist", dist)     # total travel distance in metres
 	b.set_meta("mp_speed", speed)
@@ -1067,7 +1119,14 @@ func add_button(name: String, pos: Vector3):
 	a.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.8, 0.25, 0.8)
-	_add_mesh(a, bm, Color(1.0, 0.35, 0.2), true)
+	var btm := _tex_mat("button", Vector3(1.0, 1.0, 1.0))
+	btm.emission_enabled = true
+	btm.emission = Color(1.0, 0.35, 0.2)
+	btm.emission_energy_multiplier = 1.3
+	var bmi := MeshInstance3D.new()
+	bmi.mesh = bm
+	bmi.material_override = btm
+	a.add_child(bmi)
 	a.set_meta("is_button", true)
 	a.set_meta("activated", false)
 	add_child(a)
@@ -1084,7 +1143,14 @@ func add_exit(name: String, pos: Vector3):
 	a.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = Vector3(2.2, 3.5, 0.4)
-	_add_mesh(a, bm, Color(0.9, 0.85, 0.3), true)
+	var etm := _tex_mat("exit", Vector3(1.0, 1.0, 1.0))
+	etm.emission_enabled = true
+	etm.emission = Color(0.9, 0.85, 0.3)
+	etm.emission_energy_multiplier = 1.1
+	var emi := MeshInstance3D.new()
+	emi.mesh = bm
+	emi.material_override = etm
+	a.add_child(emi)
 	a.set_meta("is_exit", true)
 	add_child(a)
 	exit_node = a
@@ -1103,7 +1169,11 @@ func add_player(pos: Vector3):
 	sm.height = 1.0
 	var mi := MeshInstance3D.new()
 	mi.mesh = sm
-	mi.material_override = _mat(Color(0.25, 0.7, 1.0), true)
+	var ball_mat := _tex_mat("ball", Vector3(3.0, 3.0, 3.0))
+	ball_mat.emission_enabled = true
+	ball_mat.emission = Color(0.2, 0.55, 1.0)
+	ball_mat.emission_energy_multiplier = 0.7
+	mi.material_override = ball_mat
 	b.add_child(mi)
 	b.floor_max_angle = deg_to_rad(50)
 	add_child(b)
@@ -1121,7 +1191,14 @@ func add_lava(start_y: float, speed: float):
 	a.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = Vector3(60, 0.4, 60)
-	_add_mesh(a, bm, Color(1.0, 0.25, 0.02), true)
+	var lvm := _tex_mat("lava", Vector3(24.0, 6.0, 24.0))
+	lvm.emission_enabled = true
+	lvm.emission = Color(1.0, 0.4, 0.05)
+	lvm.emission_energy_multiplier = 1.2
+	var lvmi := MeshInstance3D.new()
+	lvmi.mesh = bm
+	lvmi.material_override = lvm
+	a.add_child(lvmi)
 	a.set_meta("is_lava", true)
 	a.set_meta("start_y", start_y)
 	a.set_meta("rise_speed", speed)

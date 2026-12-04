@@ -17,9 +17,12 @@ Commit hashes are included in parentheses for traceability.
   The game now has **10 chambers**.
 - **Platform colour variants** — stone, grass, wood, obsidian, gold and ice, and platforms can
   now be **rotated** (used for ramps).
-- **Procedural block textures** (no external files) — pixel **grass / dirt / stone / wood** for
-  Minecraft-style builds and plank **wood / brick / metal** for Fortnite-style builds, plus a
-  patterned **bounce-pad** texture. All use nearest-neighbour filtering for a blocky look.
+- **Procedural block textures** (no external files, generated at runtime with nearest-neighbour
+  filtering for a blocky look) now cover **every surface**: Minecraft **grass / dirt / stone /
+  wood**, Fortnite **brick / wood / metal**, plus a **ladder** texture for climbable walls, a
+  molten **lava** texture, patterned **buttons**, an **exit-door** texture, a paneled **player
+  ball**, hazard-striped **moving platforms**, metal **cannons**, panel **default platforms**
+  and the **bounce-pad** pattern.
 
 ### Removed
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers
