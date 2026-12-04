@@ -1053,7 +1053,7 @@ func clear_level():
 	camera_pitch = 0.30
 	right_mouse_held = false
 	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	message = ""
 	hide_death_screen()
 	for child in get_children():
