@@ -51,10 +51,14 @@ var debug_open: bool = false
 var current_wall: Node3D = null
 var current_wall_top: float = 0.0
 # grapple state
-var grappling: bool = false
+var grappling: bool = false          # attached and swinging
+var firing: bool = false             # tether projectile in flight
 var grapple_point: Vector3 = Vector3.ZERO
 var grapple_length: float = 0.0
+var fire_from: Vector3 = Vector3.ZERO
+var fire_to: Vector3 = Vector3.ZERO
 var rope_mesh: MeshInstance3D = null
+var tether_proj: MeshInstance3D = null
 var crosshair: Label = null
 
 # movement tuning
@@ -75,6 +79,7 @@ const GRAPPLE_RANGE: float = 70.0     # max ray length to find an anchor
 const GRAPPLE_MIN_LEN: float = 2.5
 const GRAPPLE_MAX_LEN: float = 34.0   # clamp the rope length
 const GRAPPLE_REEL: float = 6.0       # metres/sec pulled in while attached
+const GRAPPLE_PROJ_SPEED: float = 60.0 # tether projectile travel speed
 const GRAVITY: float = 18.0
 const JUMP_VELOCITY: float = 11.0         # first jump: higher, snappier arc
 const DOUBLE_JUMP_VELOCITY: float = 10.0  # second, mid-air jump
@@ -231,13 +236,14 @@ func setup_ui():
 	debug_label.visible = false
 	layer.add_child(debug_label)
 
-	# grappling crosshair (screen centre)
+	# grappling crosshair (follows the mouse)
 	crosshair = Label.new()
-	crosshair.set_anchors_preset(Control.PRESET_FULL_RECT)
+	crosshair.text = "+"
+	crosshair.custom_minimum_size = Vector2(28, 28)
+	crosshair.size = Vector2(28, 28)
 	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	crosshair.text = "+"
-	crosshair.add_theme_font_size_override("font_size", 34)
+	crosshair.add_theme_font_size_override("font_size", 30)
 	crosshair.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
 	crosshair.add_theme_constant_override("outline_size", 4)
 	crosshair.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
@@ -254,10 +260,23 @@ func setup_ui():
 	rope_mesh.visible = false
 	add_child(rope_mesh)
 
+	# the hook projectile (flies from the player to the anchor)
+	tether_proj = MeshInstance3D.new()
+	var tm := SphereMesh.new()
+	tm.radius = 0.16
+	tm.height = 0.32
+	tether_proj.mesh = tm
+	tether_proj.material_override = _mat(Color(1.0, 0.9, 0.3), true)
+	tether_proj.visible = false
+	add_child(tether_proj)
+
 # ------------------------------------------------------------------ loop
 
 func _process(delta: float):
 	update_hud()
+	# crosshair follows the mouse cursor
+	if crosshair and DisplayServer.get_name() != "headless":
+		crosshair.position = get_viewport().get_mouse_position() - Vector2(14, 14)
 	# optional screenshot mode: run with  -- --shot
 	if _shot_frames >= 0:
 		_shot_frames += 1
@@ -304,19 +323,20 @@ func _physics_process(delta: float):
 				str(player.position.snapped(Vector3(0.1, 0.1, 0.1))),
 				str(player.is_on_floor()), lava.position.y, stamina, current_state])
 
-# mouse-look: hold right button and drag to orbit the camera; wheel to zoom
+# input: LMB (hold) = grapple, RMB = orbit camera, wheel = zoom
 func _input(event: InputEvent):
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			press_grapple()
+		else:
+			release_grapple()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		right_mouse_held = event.pressed
-		if DisplayServer.get_name() != "headless":
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if right_mouse_held else Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and right_mouse_held:
 		camera_yaw -= event.relative.x * MOUSE_SENS
 		camera_pitch = clamp(camera_pitch + event.relative.y * MOUSE_SENS, PITCH_MIN, PITCH_MAX)
 	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			toggle_grapple()
-		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			camera_distance = clamp(camera_distance - 1.5, 6.0, 46.0)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			camera_distance = clamp(camera_distance + 1.5, 6.0, 46.0)
@@ -337,73 +357,100 @@ func skip_level():
 
 # ------------------------------------------------------------------ grappling hook
 
-func toggle_grapple():
-	if grappling:
-		release_grapple()
-	else:
-		try_grapple()
-
-func try_grapple():
-	if not player or not camera or dead:
-		return
-	var from: Vector3 = camera.global_position
-	var dir: Vector3 = -camera.global_transform.basis.z
+func _aim_ray() -> Dictionary:
+	# ray from the camera through the crosshair (mouse position)
+	var mp := get_viewport().get_mouse_position()
+	var from: Vector3 = camera.project_ray_origin(mp)
+	var dir: Vector3 = camera.project_ray_normal(mp)
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * GRAPPLE_RANGE)
 	q.collide_with_areas = false
 	q.exclude = [player.get_rid()]
-	var hit := space.intersect_ray(q)
+	return space.intersect_ray(q)
+
+func press_grapple():
+	if dead or grappling or firing or not player or not camera:
+		return
+	var hit := _aim_ray()
 	if hit.is_empty():
 		return
 	var obj = hit.get("collider")
-	if not (obj is StaticBody3D):
+	if not (obj is StaticBody3D) or obj.get_meta("is_lava", false):
+		return                                    # can't grapple lava
+	var target: Vector3 = hit.get("position")
+	if player.global_position.distance_to(target) < GRAPPLE_MIN_LEN:
 		return
-	if obj.get_meta("is_lava", false):     # can't grapple the lava
-		return
-	grapple_point = hit.get("position")
-	var d: float = player.global_position.distance_to(grapple_point)
-	if d < GRAPPLE_MIN_LEN:
-		return
-	grapple_length = clamp(d, GRAPPLE_MIN_LEN, GRAPPLE_MAX_LEN)
-	grappling = true
-	if rope_mesh:
-		rope_mesh.visible = true
+	fire_from = player.global_position + Vector3(0, 0.5, 0)
+	fire_to = target
+	firing = true
+	grappling = false
+	if tether_proj:
+		tether_proj.visible = true
+		tether_proj.global_position = fire_from
 
 func release_grapple():
 	grappling = false
+	firing = false
 	if rope_mesh:
 		rope_mesh.visible = false
+	if tether_proj:
+		tether_proj.visible = false
+
+func attach(point: Vector3):
+	grapple_point = point
+	grapple_length = clamp(player.global_position.distance_to(point), GRAPPLE_MIN_LEN, GRAPPLE_MAX_LEN)
+	grappling = true
+	firing = false
+	if tether_proj:
+		tether_proj.visible = false
 
 func update_grapple(delta: float):
-	if not grappling or not player:
+	if not player:
 		return
+	# ---- tether projectile in flight ----
+	if firing:
+		var cur: Vector3 = tether_proj.global_position if tether_proj else fire_from
+		var to_t: Vector3 = fire_to - cur
+		var step: float = GRAPPLE_PROJ_SPEED * delta
+		if to_t.length() <= step:
+			if tether_proj:
+				tether_proj.global_position = fire_to
+			attach(fire_to)
+		elif tether_proj:
+			tether_proj.global_position = cur + to_t.normalized() * step
+		_draw_rope(tether_proj.global_position if tether_proj else fire_from)
+		return
+	if not grappling:
+		return
+	# ---- attached: momentum swing on the rope ----
 	var to_anchor: Vector3 = grapple_point - player.position
 	var d: float = to_anchor.length()
 	if d < 0.15:
 		release_grapple()
 		return
-	var dir: Vector3 = to_anchor / d                    # unit vector toward the anchor
-	# reel in while attached, so the hook also lifts you
-	grapple_length = max(GRAPPLE_MIN_LEN, grapple_length - GRAPPLE_REEL * delta)
+	var dir: Vector3 = to_anchor / d
+	grapple_length = max(GRAPPLE_MIN_LEN, grapple_length - GRAPPLE_REEL * delta)  # reel in
 	if d > grapple_length:
-		# pull the player back onto the rope and drop the outward velocity -> swing
 		player.position = grapple_point - dir * grapple_length
-		var radial: float = player.velocity.dot(dir)    # + is toward the anchor
+		var radial: float = player.velocity.dot(dir)
 		if radial < 0.0:
 			player.velocity -= dir * radial
-	# update the visible rope
-	if rope_mesh:
-		var vec: Vector3 = grapple_point - player.position
-		var dist: float = vec.length()
-		if dist < 0.01:
-			rope_mesh.visible = false
-		else:
-			rope_mesh.visible = true
-			var dn: Vector3 = vec / dist
-			var ref := Vector3.UP if abs(dn.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
-			var xx: Vector3 = ref.cross(dn).normalized()
-			var zz: Vector3 = dn.cross(xx).normalized()
-			rope_mesh.transform = Transform3D(Basis(xx, dn, zz).scaled(Vector3(1.0, dist, 1.0)), player.position + vec * 0.5)
+	_draw_rope(grapple_point)
+
+func _draw_rope(end_point: Vector3):
+	if not rope_mesh:
+		return
+	var vec: Vector3 = end_point - player.position
+	var dist: float = vec.length()
+	if dist < 0.05:
+		rope_mesh.visible = false
+		return
+	rope_mesh.visible = true
+	var dn: Vector3 = vec / dist
+	var ref := Vector3.UP if abs(dn.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
+	var xx: Vector3 = ref.cross(dn).normalized()
+	var zz: Vector3 = dn.cross(xx).normalized()
+	rope_mesh.transform = Transform3D(Basis(xx, dn, zz).scaled(Vector3(1.0, dist, 1.0)), player.position + vec * 0.5)
 
 # automated check of jump / double-jump / mouse-look:  -- --selftest
 func _press_jump_for_frames(n: int):
@@ -552,14 +599,23 @@ func _run_selftest():
 			await get_tree().physics_frame
 		print("[test] ice floor -> on_ice=%s (expect true)" % str(on_ice))
 
-	# ---- grapple attach test (aim the camera down at the ground/solid) ----
+	# ---- grapple: fire a tether, then attach ----
 	player.position = Vector3(0, 6, 0)
 	player.velocity = Vector3.ZERO
-	if camera:
-		camera.global_position = Vector3(0, 16, 0.001)
-		camera.look_at(Vector3(0, 4, 0), Vector3.UP)
-	try_grapple()
-	print("[test] grapple attach=%s (expect true)" % str(grappling))
+	fire_from = player.position + Vector3(0, 0.5, 0)
+	fire_to = player.position + Vector3(0, 5, 1.5)
+	firing = true
+	grappling = false
+	if tether_proj:
+		tether_proj.visible = true
+		tether_proj.global_position = fire_from
+	var attached := false
+	for i in range(40):
+		await get_tree().physics_frame
+		if grappling:
+			attached = true
+			break
+	print("[test] grapple fire->attach=%s (expect true)" % str(attached))
 	release_grapple()
 
 	# ---- grapple swing test ----
@@ -641,7 +697,7 @@ func update_game(delta: float):
 
 	# ---- jump & double jump (also detaches the grapple with a launch)
 	if Input.is_action_just_pressed("jump"):
-		if grappling:
+		if grappling or firing:
 			release_grapple()
 			player.velocity.y = max(player.velocity.y, JUMP_VELOCITY * 0.9)
 		elif on_floor:
@@ -816,7 +872,7 @@ func update_hud():
 	if crosshair:
 		crosshair.visible = not dying
 		crosshair.add_theme_color_override("font_color",
-			Color(1, 0.9, 0.2, 0.95) if grappling else Color(1, 1, 1, 0.85))
+			Color(1, 0.9, 0.2, 0.95) if (grappling or firing) else Color(1, 1, 1, 0.85))
 	var status := ""
 	match current_state:
 		GameState.GAME_OVER: status = "  <DEAD>"
@@ -1218,12 +1274,15 @@ func clear_level():
 	camera_yaw = 0.0
 	camera_pitch = 0.30
 	right_mouse_held = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	release_grapple()
 	message = ""
 	hide_death_screen()
 	for child in get_children():
 		if child is CanvasLayer or child is WorldEnvironment or child is DirectionalLight3D:
+			continue
+		if child == rope_mesh or child == tether_proj:
 			continue
 		remove_child(child)
 		child.queue_free()

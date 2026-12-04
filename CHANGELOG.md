@@ -10,9 +10,10 @@ Commit hashes are included in parentheses for traceability.
 ## [Unreleased]
 
 ### Added
-- **Grappling hook** — crosshair at screen centre; **left mouse** fires a hook that attaches to
-  any wall or platform (**not the lava**) and lets you **swing on your momentum**. Release with
-  another click or a jump. Visible rope + crosshair that turns gold when attached.
+- **Grappling hook** — crosshair that **follows the mouse**; a tether **projectile flies out**
+  (left mouse), attaches to any wall or platform (**not the lava**), and lets you **swing on your
+  momentum**. **Hold** the button to stay tethered, **release** to let go. Visible rope + a
+  crosshair that turns gold while firing/attached.
 - **Chambers 7–10** (`Skyline`, `Highrise`, `Vertigo`, `The Ascent`) — far larger grapple
   arenas with tall pillars, moving platforms, cannons, bounce pads and ice; increasing size and
   lava speed. The game now has **10 chambers**.

@@ -29,7 +29,7 @@ godot --path . --editor   # open in the editor (F5 to run)
 | `W A S D` / Arrow keys | Move (relative to the camera) |
 | `Space` | Jump — press again in mid-air to **double jump** |
 | `Shift` | **Dash** — thrust toward wherever the camera is facing |
-| **Left mouse button** | **Grapple** — fire a hook at the crosshair (centre of screen); attaches to walls/platforms (not lava) and you swing on it. Click again (or press jump) to let go |
+| Hold **left mouse button** | **Grapple** — a tether flies out toward the crosshair (which follows your mouse); it attaches to walls/platforms (not lava) and you swing on it. **Keep holding** to stay tethered; release the button to let go |
 | Hold **right mouse button** + drag | Orbit the camera (left / right / up / down) |
 | **Mouse wheel** | Zoom the camera in / out |
 | Move up/down while airborne next to a brown wall | Climb (drains stamina) |
@@ -74,8 +74,9 @@ chamber and you can zoom with the mouse wheel.
 
 ## Hazards & mechanics
 
-- **Grappling hook** (left mouse) — aim the crosshair at a wall/platform and fire; the rope
-  attaches (never to the lava) and you **swing on your momentum**. Click again or jump to release.
+- **Grappling hook** (hold left mouse) — the crosshair **follows your mouse**; a tether
+  **projectile flies out** and attaches to a wall/platform (never the lava). **Hold** to stay
+  tethered and **swing on your momentum**; release the button (or jump) to let go.
 - **Moving platforms** — amber platforms that slide back and forth (or up and down), each
   with its own **travel distance**. Ride them across gaps and up shafts; they carry you as
   you stand on them.
