@@ -10,13 +10,14 @@ Commit hashes are included in parentheses for traceability.
 ## [Unreleased]
 
 ### Added
-- **Grappling hook** — crosshair that **follows the mouse**; a tether **projectile flies out**
-  (left mouse), attaches to any wall or platform (**not the lava**), and lets you **swing on your
-  momentum**. **Hold** the button to stay tethered, **release** to let go. Visible rope + a
-  crosshair that turns gold while firing/attached.
-- **Chambers 7–10** (`Skyline`, `Highrise`, `Vertigo`, `The Ascent`) — far larger grapple
-  arenas with tall pillars, moving platforms, cannons, bounce pads and ice; increasing size and
-  lava speed. The game now has **10 chambers**.
+- **Chambers 7–10** — four new chambers, each with a distinct identity: **The Pit** (a ring
+  climb around a central void), **Catwalks** (long thin beams strung between four towers),
+  **The Helix** (a tall, tight spiral) and **Sky Islands** (scattered floating isles at mixed
+  heights). The game now has **10 chambers**.
+
+### Removed
+- The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers
+  7–10 were rebuilt from scratch without it.
 
 ### Changed
 - **Dash speed increased** — `Shift` boost raised from 17 → **24 m/s**. (`DASH_SPEED`)

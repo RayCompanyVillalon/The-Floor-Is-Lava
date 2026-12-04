@@ -29,7 +29,6 @@ godot --path . --editor   # open in the editor (F5 to run)
 | `W A S D` / Arrow keys | Move (relative to the camera) |
 | `Space` | Jump — press again in mid-air to **double jump** |
 | `Shift` | **Dash** — thrust toward wherever the camera is facing |
-| Hold **left mouse button** | **Grapple** — a tether flies out toward the crosshair (which follows your mouse); it attaches to walls/platforms (not lava) and you swing on it. **Keep holding** to stay tethered; release the button to let go |
 | Hold **right mouse button** + drag | Orbit the camera (left / right / up / down) |
 | **Mouse wheel** | Zoom the camera in / out |
 | Move up/down while airborne next to a brown wall | Climb (drains stamina) |
@@ -67,16 +66,13 @@ chamber and you can zoom with the mouse wheel.
 | 4 | Spiral Tower | Tall rotational climb, cannons and bounce pads | 6 | 2 | ~31 m |
 | 5 | Grid Maze | Checkerboard maze in 3D, the widest routes | 5 | 3 | ~23 m |
 | 6 | The Ladder | Switchback ladder — two columns to weave up, ice, cannons | 4 | 2 | ~20 m |
-| 7 | Skyline | Grapple arena — tall pillars, wide climbs, cannons | 4 | 2 | ~27 m |
-| 8 | Highrise | Grapple arena — taller, more pillars and hazards | 5 | 3 | ~30 m |
-| 9 | Vertigo | Grapple arena — five lanes, wide open spans | 5 | 3 | ~30 m |
-| 10 | The Ascent | Grapple arena — the largest, hardest climb | 6 | 4 | ~33 m |
+| 7 | The Pit | Ring climb around a central void | 4 | 1 | ~28 m |
+| 8 | Catwalks | Thin beams strung between four towers | 4 | 1 | ~21 m |
+| 9 | The Helix | Tall, tight spiral around the centre | 4 | 1 | ~37 m |
+| 10 | Sky Islands | Floating isles scattered at mixed heights | 4 | 3 | ~26 m |
 
 ## Hazards & mechanics
 
-- **Grappling hook** (hold left mouse) — the crosshair **follows your mouse**; a tether
-  **projectile flies out** and attaches to a wall/platform (never the lava). **Hold** to stay
-  tethered and **swing on your momentum**; release the button (or jump) to let go.
 - **Moving platforms** — amber platforms that slide back and forth (or up and down), each
   with its own **travel distance**. Ride them across gaps and up shafts; they carry you as
   you stand on them.

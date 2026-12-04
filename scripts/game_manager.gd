@@ -50,16 +50,6 @@ var show_help: bool = true
 var debug_open: bool = false
 var current_wall: Node3D = null
 var current_wall_top: float = 0.0
-# grapple state
-var grappling: bool = false          # attached and swinging
-var firing: bool = false             # tether projectile in flight
-var grapple_point: Vector3 = Vector3.ZERO
-var grapple_length: float = 0.0
-var fire_from: Vector3 = Vector3.ZERO
-var fire_to: Vector3 = Vector3.ZERO
-var rope_mesh: MeshInstance3D = null
-var tether_proj: MeshInstance3D = null
-var crosshair: Label = null
 
 # movement tuning
 const SPEED: float = 8.0             # target rolling speed
@@ -73,13 +63,6 @@ const ICE_FRICTION: float = 1.2      # almost no friction on ice
 const BOUNCE_PAD_SPEED: float = 18.0  # launch speed off a bounce pad (2x the old bounce)
 const DASH_SPEED: float = 24.0       # Shift dash burst speed (camera-relative)
 const DASH_COOLDOWN: float = 0.7
-
-# grappling hook
-const GRAPPLE_RANGE: float = 70.0     # max ray length to find an anchor
-const GRAPPLE_MIN_LEN: float = 2.5
-const GRAPPLE_MAX_LEN: float = 34.0   # clamp the rope length
-const GRAPPLE_REEL: float = 6.0       # metres/sec pulled in while attached
-const GRAPPLE_PROJ_SPEED: float = 60.0 # tether projectile travel speed
 const GRAVITY: float = 18.0
 const JUMP_VELOCITY: float = 11.0         # first jump: higher, snappier arc
 const DOUBLE_JUMP_VELOCITY: float = 10.0  # second, mid-air jump
@@ -117,7 +100,6 @@ var death_fade: float = 0.0
 var _dbg_t: float = 0.0
 var _shot_frames: int = -1
 var _dieshot: bool = false
-var _grappleshot: bool = false
 
 func _ready():
 	print("=== The Floor Is Lava - v1.0 ===")
@@ -137,9 +119,6 @@ func _ready():
 		elif a == "--dieshot":
 			_shot_frames = 0
 			_dieshot = true
-		elif a == "--grappleshot":
-			_shot_frames = 0
-			_grappleshot = true
 	current_level = start_level
 	load_level(start_level)
 	if args.has("--selftest"):
@@ -236,56 +215,15 @@ func setup_ui():
 	debug_label.visible = false
 	layer.add_child(debug_label)
 
-	# grappling crosshair (follows the mouse)
-	crosshair = Label.new()
-	crosshair.text = "+"
-	crosshair.custom_minimum_size = Vector2(28, 28)
-	crosshair.size = Vector2(28, 28)
-	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	crosshair.add_theme_font_size_override("font_size", 30)
-	crosshair.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
-	crosshair.add_theme_constant_override("outline_size", 4)
-	crosshair.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
-	layer.add_child(crosshair)
-
-	# the visible rope (3D line from player to anchor)
-	rope_mesh = MeshInstance3D.new()
-	var rm := CylinderMesh.new()
-	rm.top_radius = 0.045
-	rm.bottom_radius = 0.045
-	rm.height = 1.0
-	rope_mesh.mesh = rm
-	rope_mesh.material_override = _mat(Color(0.85, 0.85, 0.95))
-	rope_mesh.visible = false
-	add_child(rope_mesh)
-
-	# the hook projectile (flies from the player to the anchor)
-	tether_proj = MeshInstance3D.new()
-	var tm := SphereMesh.new()
-	tm.radius = 0.16
-	tm.height = 0.32
-	tether_proj.mesh = tm
-	tether_proj.material_override = _mat(Color(1.0, 0.9, 0.3), true)
-	tether_proj.visible = false
-	add_child(tether_proj)
-
 # ------------------------------------------------------------------ loop
 
 func _process(delta: float):
 	update_hud()
-	# crosshair follows the mouse cursor
-	if crosshair and DisplayServer.get_name() != "headless":
-		crosshair.position = get_viewport().get_mouse_position() - Vector2(14, 14)
 	# optional screenshot mode: run with  -- --shot
 	if _shot_frames >= 0:
 		_shot_frames += 1
 		if _dieshot and _shot_frames == 20:
 			kill_player("debug")
-		if _grappleshot and _shot_frames == 20:
-			grapple_point = player.position + Vector3(2, 12, 3)
-			grapple_length = 12.0
-			grappling = true
 		if _shot_frames == 110:
 			await RenderingServer.frame_post_draw
 			var img := get_viewport().get_texture().get_image()
@@ -323,14 +261,9 @@ func _physics_process(delta: float):
 				str(player.position.snapped(Vector3(0.1, 0.1, 0.1))),
 				str(player.is_on_floor()), lava.position.y, stamina, current_state])
 
-# input: LMB (hold) = grapple, RMB = orbit camera, wheel = zoom
+# input: RMB (hold) = orbit camera, wheel = zoom
 func _input(event: InputEvent):
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			press_grapple()
-		else:
-			release_grapple()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		right_mouse_held = event.pressed
 	elif event is InputEventMouseMotion and right_mouse_held:
 		camera_yaw -= event.relative.x * MOUSE_SENS
@@ -354,103 +287,6 @@ func skip_level():
 	current_level = (current_level + 1) % total_levels
 	print("[debug] skipping to chamber ", current_level + 1)
 	load_level(current_level)
-
-# ------------------------------------------------------------------ grappling hook
-
-func _aim_ray() -> Dictionary:
-	# ray from the camera through the crosshair (mouse position)
-	var mp := get_viewport().get_mouse_position()
-	var from: Vector3 = camera.project_ray_origin(mp)
-	var dir: Vector3 = camera.project_ray_normal(mp)
-	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir * GRAPPLE_RANGE)
-	q.collide_with_areas = false
-	q.exclude = [player.get_rid()]
-	return space.intersect_ray(q)
-
-func press_grapple():
-	if dead or grappling or firing or not player or not camera:
-		return
-	var hit := _aim_ray()
-	if hit.is_empty():
-		return
-	var obj = hit.get("collider")
-	if not (obj is StaticBody3D) or obj.get_meta("is_lava", false):
-		return                                    # can't grapple lava
-	var target: Vector3 = hit.get("position")
-	if player.global_position.distance_to(target) < GRAPPLE_MIN_LEN:
-		return
-	fire_from = player.global_position + Vector3(0, 0.5, 0)
-	fire_to = target
-	firing = true
-	grappling = false
-	if tether_proj:
-		tether_proj.visible = true
-		tether_proj.global_position = fire_from
-
-func release_grapple():
-	grappling = false
-	firing = false
-	if rope_mesh:
-		rope_mesh.visible = false
-	if tether_proj:
-		tether_proj.visible = false
-
-func attach(point: Vector3):
-	grapple_point = point
-	grapple_length = clamp(player.global_position.distance_to(point), GRAPPLE_MIN_LEN, GRAPPLE_MAX_LEN)
-	grappling = true
-	firing = false
-	if tether_proj:
-		tether_proj.visible = false
-
-func update_grapple(delta: float):
-	if not player:
-		return
-	# ---- tether projectile in flight ----
-	if firing:
-		var cur: Vector3 = tether_proj.global_position if tether_proj else fire_from
-		var to_t: Vector3 = fire_to - cur
-		var step: float = GRAPPLE_PROJ_SPEED * delta
-		if to_t.length() <= step:
-			if tether_proj:
-				tether_proj.global_position = fire_to
-			attach(fire_to)
-		elif tether_proj:
-			tether_proj.global_position = cur + to_t.normalized() * step
-		_draw_rope(tether_proj.global_position if tether_proj else fire_from)
-		return
-	if not grappling:
-		return
-	# ---- attached: momentum swing on the rope ----
-	var to_anchor: Vector3 = grapple_point - player.position
-	var d: float = to_anchor.length()
-	if d < 0.15:
-		release_grapple()
-		return
-	var dir: Vector3 = to_anchor / d
-	grapple_length = max(GRAPPLE_MIN_LEN, grapple_length - GRAPPLE_REEL * delta)  # reel in
-	if d > grapple_length:
-		player.position = grapple_point - dir * grapple_length
-		var radial: float = player.velocity.dot(dir)
-		if radial < 0.0:
-			player.velocity -= dir * radial
-	_draw_rope(grapple_point)
-
-func _draw_rope(end_point: Vector3):
-	if not rope_mesh:
-		return
-	var vec: Vector3 = end_point - player.position
-	var dist: float = vec.length()
-	if dist < 0.05:
-		rope_mesh.visible = false
-		return
-	rope_mesh.visible = true
-	var dn: Vector3 = vec / dist
-	var ref := Vector3.UP if abs(dn.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
-	var xx: Vector3 = ref.cross(dn).normalized()
-	var zz: Vector3 = dn.cross(xx).normalized()
-	rope_mesh.transform = Transform3D(Basis(xx, dn, zz).scaled(Vector3(1.0, dist, 1.0)), player.position + vec * 0.5)
 
 # automated check of jump / double-jump / mouse-look:  -- --selftest
 func _press_jump_for_frames(n: int):
@@ -599,38 +435,6 @@ func _run_selftest():
 			await get_tree().physics_frame
 		print("[test] ice floor -> on_ice=%s (expect true)" % str(on_ice))
 
-	# ---- grapple: fire a tether, then attach ----
-	player.position = Vector3(0, 6, 0)
-	player.velocity = Vector3.ZERO
-	fire_from = player.position + Vector3(0, 0.5, 0)
-	fire_to = player.position + Vector3(0, 5, 1.5)
-	firing = true
-	grappling = false
-	if tether_proj:
-		tether_proj.visible = true
-		tether_proj.global_position = fire_from
-	var attached := false
-	for i in range(40):
-		await get_tree().physics_frame
-		if grappling:
-			attached = true
-			break
-	print("[test] grapple fire->attach=%s (expect true)" % str(attached))
-	release_grapple()
-
-	# ---- grapple swing test ----
-	player.position = Vector3(0, 8, 0)
-	player.velocity = Vector3(6, 0, 0)     # give it a push so it swings
-	grapple_point = player.position + Vector3(0, 8, 0)
-	grapple_length = 8.0
-	grappling = true
-	var max_dev := 0.0
-	for i in range(40):
-		await get_tree().physics_frame
-		max_dev = max(max_dev, abs(player.position.distance_to(grapple_point) - grapple_length))
-	print("[test] grapple swing -> max rope deviation %.2f m (expect small)" % max_dev)
-	release_grapple()
-
 	get_tree().quit()
 
 func update_game(delta: float):
@@ -695,12 +499,9 @@ func update_game(delta: float):
 		if stamina < stamina_max:
 			stamina = min(stamina + CLIMB_REGEN * delta, stamina_max)
 
-	# ---- jump & double jump (also detaches the grapple with a launch)
+	# ---- jump & double jump
 	if Input.is_action_just_pressed("jump"):
-		if grappling or firing:
-			release_grapple()
-			player.velocity.y = max(player.velocity.y, JUMP_VELOCITY * 0.9)
-		elif on_floor:
+		if on_floor:
 			player.velocity.y = JUMP_VELOCITY
 			jumps_used = 1
 		elif jumps_used < MAX_JUMPS:
@@ -724,9 +525,6 @@ func update_game(delta: float):
 
 	# ---- move
 	player.move_and_slide()
-
-	# ---- grappling hook (swing)
-	update_grapple(delta)
 
 	# ---- surface interactions: ice floors and bounce walls
 	on_ice = false
@@ -869,10 +667,6 @@ func update_hud():
 		return
 	var dying := current_state == GameState.GAME_OVER
 	hud.visible = not dying
-	if crosshair:
-		crosshair.visible = not dying
-		crosshair.add_theme_color_override("font_color",
-			Color(1, 0.9, 0.2, 0.95) if (grappling or firing) else Color(1, 1, 1, 0.85))
 	var status := ""
 	match current_state:
 		GameState.GAME_OVER: status = "  <DEAD>"
@@ -908,7 +702,6 @@ func kill_player(reason: String):
 	if dead:
 		return
 	dead = true
-	release_grapple()
 	print("Death: ", reason)
 	message = ""                       # the death screen replaces the text message
 	death_fade = 0.0
@@ -1116,21 +909,6 @@ func fire_ball(c: Node3D, head: Node3D = null):
 	add_child(b)
 	projectiles.append(b)
 
-func add_pillar(name: String, pos: Vector3, size: Vector3):
-	# tall grapple anchor (solid, not climbable)
-	var b := StaticBody3D.new()
-	b.name = name
-	b.position = pos
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	cs.shape = box
-	b.add_child(cs)
-	var bm := BoxMesh.new()
-	bm.size = size
-	_add_mesh(b, bm, Color(0.32, 0.46, 0.58))
-	add_child(b)
-
 func add_wall(name: String, pos: Vector3, size: Vector3):
 	var b := StaticBody3D.new()
 	b.name = name
@@ -1275,14 +1053,11 @@ func clear_level():
 	camera_pitch = 0.30
 	right_mouse_held = false
 	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	release_grapple()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	message = ""
 	hide_death_screen()
 	for child in get_children():
 		if child is CanvasLayer or child is WorldEnvironment or child is DirectionalLight3D:
-			continue
-		if child == rope_mesh or child == tether_proj:
 			continue
 		remove_child(child)
 		child.queue_free()
@@ -1690,97 +1465,46 @@ func build_level_4():
 	add_camera(Vector3(0, 20, 30), Vector3(0, 16, 0))
 
 func build_level_7():
-	level_name = "Skyline"
+	level_name = "The Pit"
 	buttons_needed = 4
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -20.0
-	camera_base_distance = 34.0
+	camera_base_distance = 30.0
 	camera_distance = camera_base_distance
 	camera_pitch = 0.42
 
-	# --- expansive arena ---
-	add_platform("Ground", Vector3(0, 0, 0), Vector3(26, 0.4, 26))
-	add_platform("L0_0", Vector3(-9, 2.2, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_0", Vector3(-3, 2.2, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_0", Vector3(3, 2.2, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_0", Vector3(9, 2.2, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_1", Vector3(-9, 4.4, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_1", Vector3(-3, 4.4, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_1", Vector3(3, 4.4, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_1", Vector3(9, 4.4, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_2", Vector3(-9, 6.6, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_2", Vector3(-3, 6.6, -3), Vector3(3.4, 0.4, 3.4), "ice")
-	add_platform("L2_2", Vector3(3, 6.6, 0), Vector3(3.4, 0.4, 3.4), "ice")
-	add_platform("L3_2", Vector3(9, 6.6, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_3", Vector3(-9, 8.8, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_3", Vector3(-3, 8.8, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_3", Vector3(3, 8.8, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_3", Vector3(9, 8.8, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_4", Vector3(-9, 11.0, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_4", Vector3(-3, 11.0, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_4", Vector3(3, 11.0, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_4", Vector3(9, 11.0, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_5", Vector3(-9, 13.2, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_5", Vector3(-3, 13.2, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_5", Vector3(3, 13.2, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_5", Vector3(9, 13.2, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_6", Vector3(-9, 15.4, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_6", Vector3(-3, 15.4, -3), Vector3(3.4, 0.4, 3.4), "ice")
-	add_platform("L2_6", Vector3(3, 15.4, 0), Vector3(3.4, 0.4, 3.4), "ice")
-	add_platform("L3_6", Vector3(9, 15.4, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_7", Vector3(-9, 17.6, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_7", Vector3(-3, 17.6, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_7", Vector3(3, 17.6, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_7", Vector3(9, 17.6, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_8", Vector3(-9, 19.8, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_8", Vector3(-3, 19.8, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_8", Vector3(3, 19.8, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_8", Vector3(9, 19.8, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_9", Vector3(-9, 22.0, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_9", Vector3(-3, 22.0, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_9", Vector3(3, 22.0, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_9", Vector3(9, 22.0, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_10", Vector3(-9, 24.2, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_10", Vector3(-3, 24.2, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_10", Vector3(3, 24.2, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_10", Vector3(9, 24.2, 0), Vector3(3.4, 0.4, 3.4))
+	# --- the pit: climb a ring of platforms around a central void ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(24, 0.4, 24))
+	add_platform("R0", Vector3(9.0, 2.2, 0.0), Vector3(3.4, 0.4, 3.4))
+	add_platform("R1", Vector3(7.57, 4.4, 4.87), Vector3(3.4, 0.4, 3.4))
+	add_platform("R2", Vector3(3.74, 6.6, 8.19), Vector3(3.4, 0.4, 3.4))
+	add_platform("R3", Vector3(-1.28, 8.8, 8.91), Vector3(3.4, 0.4, 3.4), "ice")
+	add_platform("R4", Vector3(-5.89, 11.0, 6.8), Vector3(3.4, 0.4, 3.4))
+	add_platform("R5", Vector3(-8.64, 13.2, 2.54), Vector3(3.4, 0.4, 3.4))
+	add_platform("R6", Vector3(-8.64, 15.4, -2.54), Vector3(3.4, 0.4, 3.4))
+	add_platform("R7", Vector3(-5.89, 17.6, -6.8), Vector3(3.4, 0.4, 3.4), "ice")
+	add_platform("R8", Vector3(-1.28, 19.8, -8.91), Vector3(3.4, 0.4, 3.4))
+	add_platform("R9", Vector3(3.74, 22.0, -8.19), Vector3(3.4, 0.4, 3.4))
+	add_platform("R10", Vector3(7.57, 24.2, -4.87), Vector3(3.4, 0.4, 3.4))
+	add_platform("C0", Vector3(0, 6.6, 0), Vector3(3.4, 0.4, 3.4))
+	add_platform("C1", Vector3(0, 13.2, 0), Vector3(3.4, 0.4, 3.4))
 	add_platform("Top", Vector3(0, 26.4, 0), Vector3(5.5, 0.4, 5.5))
-	add_platform("SL2", Vector3(-14, 6.6, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR2", Vector3(14, 6.6, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL5", Vector3(-14, 13.2, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR5", Vector3(14, 13.2, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL8", Vector3(-14, 19.8, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR8", Vector3(14, 19.8, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL10", Vector3(-14, 24.2, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR10", Vector3(14, 24.2, 0), Vector3(3.2, 0.4, 3.2))
-
-	# --- tall pillars (grapple anchors) ---
-	add_pillar("Pillar1", Vector3(-6.0, 15.2, -7), Vector3(2.6, 32.4, 2.6))
-	add_pillar("Pillar2", Vector3(-6.0, 15.2, 7), Vector3(2.6, 32.4, 2.6))
-	add_pillar("Pillar3", Vector3(0.0, 15.2, -7), Vector3(2.6, 32.4, 2.6))
-	add_pillar("Pillar4", Vector3(0.0, 15.2, 7), Vector3(2.6, 32.4, 2.6))
-	add_pillar("Pillar5", Vector3(6.0, 15.2, -7), Vector3(2.6, 32.4, 2.6))
-	add_pillar("Pillar6", Vector3(6.0, 15.2, 7), Vector3(2.6, 32.4, 2.6))
-
-	# --- climbable walls ---
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(-9, 24.2, 0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
-	add_moving_platform("Move2", Vector3(-3, 24.2, 6), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
+	add_moving_platform("Move1", Vector3(0, 4.0, 0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
 
 	# --- bounce pads ---
-	add_bounce_pad("Pad1", Vector3(0, 13.2, 0), Vector3(0, 1, 0), Vector3(3.0, 0.4, 3.0))
+	add_bounce_pad("Pad1", Vector3(0, 9.0, 0), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
 
 	# --- cannons ---
-	add_cannon("Cannon1", Vector3(-9, 7.3, 3), 3.2, 13.0)
-	add_cannon("Cannon2", Vector3(-3, 13.9, 0), 3.2, 13.0)
-	add_cannon("Cannon3", Vector3(3, 20.5, 0), 3.2, 13.0)
+	add_cannon("Cannon1", Vector3(-1.28, 9.5, 8.91), 3.4, 12.0)
+	add_cannon("Cannon2", Vector3(-1.28, 20.5, -8.91), 3.4, 12.0)
 
 	# --- buttons + exit ---
-	add_button("Button_SL2", Vector3(-14, 6.9, 0))
-	add_button("Button_SR2", Vector3(14, 6.9, 0))
-	add_button("Button_SL5", Vector3(-14, 13.5, 0))
-	add_button("Button_SR5", Vector3(14, 13.5, 0))
+	add_button("Button_R2", Vector3(3.74, 6.9, 8.19))
+	add_button("Button_R5", Vector3(-8.64, 13.5, 2.54))
+	add_button("Button_C1", Vector3(0, 13.5, 0))
+	add_button("Button_R8", Vector3(-1.28, 20.1, -8.91))
 	add_exit("Exit", Vector3(0, 27.8, 0))
 
 	add_player(spawn_point)
@@ -1788,350 +1512,168 @@ func build_level_7():
 	add_camera(Vector3(0, 17, 26), Vector3(0, 14, 0))
 
 func build_level_8():
-	level_name = "Highrise"
-	buttons_needed = 5
+	level_name = "Catwalks"
+	buttons_needed = 4
 	spawn_point = Vector3(0, 1.0, 0)
 	fall_limit = -21.0
+	camera_base_distance = 32.0
+	camera_distance = camera_base_distance
+	camera_pitch = 0.42
+
+	# --- catwalks: narrow beams strung between four towers ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(28, 0.4, 20))
+	add_platform("T0_0", Vector3(-10, 2.2, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T0_1", Vector3(-10, 4.4, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T0_2", Vector3(-10, 6.6, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T0_3", Vector3(-10, 8.8, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T0_4", Vector3(-10, 11.0, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T0_5", Vector3(-10, 13.2, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T0_6", Vector3(-10, 15.4, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T0_7", Vector3(-10, 17.6, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T1_0", Vector3(10, 2.2, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T1_1", Vector3(10, 4.4, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T1_2", Vector3(10, 6.6, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T1_3", Vector3(10, 8.8, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T1_4", Vector3(10, 11.0, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T1_5", Vector3(10, 13.2, -6), Vector3(3.4, 0.4, 3.4), "ice")
+	add_platform("T1_6", Vector3(10, 15.4, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T1_7", Vector3(10, 17.6, -6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T2_0", Vector3(10, 2.2, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T2_1", Vector3(10, 4.4, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T2_2", Vector3(10, 6.6, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T2_3", Vector3(10, 8.8, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T2_4", Vector3(10, 11.0, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T2_5", Vector3(10, 13.2, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T2_6", Vector3(10, 15.4, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T2_7", Vector3(10, 17.6, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T3_0", Vector3(-10, 2.2, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T3_1", Vector3(-10, 4.4, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T3_2", Vector3(-10, 6.6, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T3_3", Vector3(-10, 8.8, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T3_4", Vector3(-10, 11.0, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T3_5", Vector3(-10, 13.2, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("T3_6", Vector3(-10, 15.4, 6), Vector3(3.4, 0.4, 3.4), "ice")
+	add_platform("T3_7", Vector3(-10, 17.6, 6), Vector3(3.4, 0.4, 3.4))
+	add_platform("Beam0", Vector3(0, 4.4, -6), Vector3(16.6, 0.4, 1.6))
+	add_platform("Beam1", Vector3(10, 8.8, 0), Vector3(1.6, 0.4, 8.6))
+	add_platform("Beam2", Vector3(0, 13.2, 6), Vector3(16.6, 0.4, 1.6))
+	add_platform("Beam3", Vector3(-10, 17.6, 0), Vector3(1.6, 0.4, 8.6))
+	add_platform("Top", Vector3(-10, 19.8, -6), Vector3(5.0, 0.4, 5.0))
+
+	# --- moving platforms ---
+	add_moving_platform("Move1", Vector3(0, 11.0, 0), Vector3(3.0, 0.4, 3.0), "y", 5.0, 2.2)
+
+	# --- bounce pads ---
+	add_bounce_pad("Pad1", Vector3(0, 6.6, 0), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
+
+	# --- cannons ---
+	add_cannon("Cannon1", Vector3(10, 7.3, -6), 3.4, 12.0)
+	add_cannon("Cannon2", Vector3(10, 11.7, 6), 3.4, 12.0)
+
+	# --- buttons + exit ---
+	add_button("Button_Beam0", Vector3(0, 4.7, -6))
+	add_button("Button_Beam1", Vector3(10, 9.1, 0))
+	add_button("Button_Beam2", Vector3(0, 13.5, 6))
+	add_button("Button_Beam3", Vector3(-10, 17.9, 0))
+	add_exit("Exit", Vector3(-10, 21.2, -6))
+
+	add_player(spawn_point)
+	add_lava(-11.0, 1.25)
+	add_camera(Vector3(0, 13, 20), Vector3(0, 11, 0))
+
+func build_level_9():
+	level_name = "The Helix"
+	buttons_needed = 4
+	spawn_point = Vector3(0, 1.0, 0)
+	fall_limit = -22.0
 	camera_base_distance = 36.0
 	camera_distance = camera_base_distance
 	camera_pitch = 0.42
 
-	# --- expansive arena ---
-	add_platform("Ground", Vector3(0, 0, 0), Vector3(28, 0.4, 28))
-	add_platform("L0_0", Vector3(-9, 2.2, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_0", Vector3(-3, 2.2, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_0", Vector3(3, 2.2, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_0", Vector3(9, 2.2, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_1", Vector3(-9, 4.4, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_1", Vector3(-3, 4.4, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_1", Vector3(3, 4.4, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_1", Vector3(9, 4.4, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_2", Vector3(-9, 6.6, 3), Vector3(3.4, 0.4, 3.4), "ice")
-	add_platform("L1_2", Vector3(-3, 6.6, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_2", Vector3(3, 6.6, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_2", Vector3(9, 6.6, 0), Vector3(3.4, 0.4, 3.4), "ice")
-	add_platform("L0_3", Vector3(-9, 8.8, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_3", Vector3(-3, 8.8, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_3", Vector3(3, 8.8, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_3", Vector3(9, 8.8, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_4", Vector3(-9, 11.0, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_4", Vector3(-3, 11.0, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_4", Vector3(3, 11.0, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_4", Vector3(9, 11.0, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_5", Vector3(-9, 13.2, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_5", Vector3(-3, 13.2, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_5", Vector3(3, 13.2, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_5", Vector3(9, 13.2, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_6", Vector3(-9, 15.4, 3), Vector3(3.4, 0.4, 3.4), "ice")
-	add_platform("L1_6", Vector3(-3, 15.4, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_6", Vector3(3, 15.4, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_6", Vector3(9, 15.4, 0), Vector3(3.4, 0.4, 3.4), "ice")
-	add_platform("L0_7", Vector3(-9, 17.6, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_7", Vector3(-3, 17.6, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_7", Vector3(3, 17.6, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_7", Vector3(9, 17.6, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_8", Vector3(-9, 19.8, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_8", Vector3(-3, 19.8, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_8", Vector3(3, 19.8, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_8", Vector3(9, 19.8, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_9", Vector3(-9, 22.0, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_9", Vector3(-3, 22.0, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_9", Vector3(3, 22.0, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_9", Vector3(9, 22.0, 3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L0_10", Vector3(-9, 24.2, 3), Vector3(3.4, 0.4, 3.4), "ice")
-	add_platform("L1_10", Vector3(-3, 24.2, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_10", Vector3(3, 24.2, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_10", Vector3(9, 24.2, 0), Vector3(3.4, 0.4, 3.4), "ice")
-	add_platform("L0_11", Vector3(-9, 26.4, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L1_11", Vector3(-3, 26.4, 0), Vector3(3.4, 0.4, 3.4))
-	add_platform("L2_11", Vector3(3, 26.4, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("L3_11", Vector3(9, 26.4, -3), Vector3(3.4, 0.4, 3.4))
-	add_platform("Top", Vector3(0, 28.6, 0), Vector3(5.5, 0.4, 5.5))
-	add_platform("SL2", Vector3(-14, 6.6, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR2", Vector3(14, 6.6, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL5", Vector3(-14, 13.2, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR5", Vector3(14, 13.2, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL8", Vector3(-14, 19.8, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR8", Vector3(14, 19.8, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL11", Vector3(-14, 26.4, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR11", Vector3(14, 26.4, 0), Vector3(3.2, 0.4, 3.2))
-
-	# --- tall pillars (grapple anchors) ---
-	add_pillar("Pillar1", Vector3(-6.0, 16.3, -7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar2", Vector3(-6.0, 16.3, 7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar3", Vector3(0.0, 16.3, -7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar4", Vector3(0.0, 16.3, 7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar5", Vector3(6.0, 16.3, -7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar6", Vector3(6.0, 16.3, 7), Vector3(2.6, 34.6, 2.6))
-
-	# --- climbable walls ---
+	# --- the helix: a tall tight spiral climbing around the centre ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(20, 0.4, 20))
+	add_platform("H0", Vector3(7.0, 2.2, 0.0), Vector3(3.2, 0.4, 3.2))
+	add_platform("H1", Vector3(4.62, 4.4, 5.26), Vector3(3.2, 0.4, 3.2))
+	add_platform("H2", Vector3(-0.9, 6.6, 6.94), Vector3(3.2, 0.4, 3.2))
+	add_platform("H3", Vector3(-5.81, 8.8, 3.9), Vector3(3.2, 0.4, 3.2))
+	add_platform("H4", Vector3(-6.77, 11.0, -1.79), Vector3(3.2, 0.4, 3.2))
+	add_platform("H5", Vector3(-3.12, 13.2, -6.26), Vector3(3.2, 0.4, 3.2), "ice")
+	add_platform("H6", Vector3(2.65, 15.4, -6.48), Vector3(3.2, 0.4, 3.2))
+	add_platform("H7", Vector3(6.62, 17.6, -2.29), Vector3(3.2, 0.4, 3.2))
+	add_platform("H8", Vector3(6.09, 19.8, 3.46), Vector3(3.2, 0.4, 3.2))
+	add_platform("H9", Vector3(1.42, 22.0, 6.85), Vector3(3.2, 0.4, 3.2))
+	add_platform("H10", Vector3(-4.21, 24.2, 5.59), Vector3(3.2, 0.4, 3.2), "ice")
+	add_platform("H11", Vector3(-6.98, 26.4, 0.52), Vector3(3.2, 0.4, 3.2))
+	add_platform("H12", Vector3(-5.0, 28.6, -4.9), Vector3(3.2, 0.4, 3.2))
+	add_platform("H13", Vector3(0.38, 30.8, -6.99), Vector3(3.2, 0.4, 3.2))
+	add_platform("H14", Vector3(5.5, 33.0, -4.33), Vector3(3.2, 0.4, 3.2))
+	add_platform("Top", Vector3(0, 35.2, 0), Vector3(5.0, 0.4, 5.0))
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(-9, 26.400000000000002, 0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
-	add_moving_platform("Move2", Vector3(-3, 26.400000000000002, 6), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
-	add_moving_platform("Move3", Vector3(3, 26.400000000000002, 0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
+	add_moving_platform("Move1", Vector3(0, 18.0, 0), Vector3(3.0, 0.4, 3.0), "y", 8.0, 2.2)
 
 	# --- bounce pads ---
-	add_bounce_pad("Pad1", Vector3(0, 15.4, 0), Vector3(0, 1, 0), Vector3(3.0, 0.4, 3.0))
+	add_bounce_pad("Pad1", Vector3(0, 22.0, 0), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
 
 	# --- cannons ---
-	add_cannon("Cannon1", Vector3(-9, 7.3, 3), 3.2, 13.0)
-	add_cannon("Cannon2", Vector3(-3, 13.9, 0), 3.2, 13.0)
-	add_cannon("Cannon3", Vector3(3, 20.5, 0), 3.2, 13.0)
+	add_cannon("Cannon1", Vector3(-6.77, 11.7, -1.79), 3.2, 13.0)
+	add_cannon("Cannon2", Vector3(1.42, 22.7, 6.85), 3.2, 13.0)
 
 	# --- buttons + exit ---
-	add_button("Button_SL2", Vector3(-14, 6.9, 0))
-	add_button("Button_SR2", Vector3(14, 6.9, 0))
-	add_button("Button_SL5", Vector3(-14, 13.5, 0))
-	add_button("Button_SR5", Vector3(14, 13.5, 0))
-	add_button("Button_SL8", Vector3(-14, 20.1, 0))
-	add_exit("Exit", Vector3(0, 30.0, 0))
+	add_button("Button_H3", Vector3(-5.81, 9.1, 3.9))
+	add_button("Button_H7", Vector3(6.62, 17.9, -2.29))
+	add_button("Button_H11", Vector3(-6.98, 26.7, 0.52))
+	add_button("Button_H13", Vector3(0.38, 31.1, -6.99))
+	add_exit("Exit", Vector3(0, 36.6, 0))
 
 	add_player(spawn_point)
-	add_lava(-11.0, 1.25)
-	add_camera(Vector3(0, 18, 28), Vector3(0, 15, 0))
+	add_lava(-12.0, 1.35)
+	add_camera(Vector3(0, 22, 33), Vector3(0, 19, 0))
 
-func build_level_9():
-	level_name = "Vertigo"
-	buttons_needed = 5
+func build_level_10():
+	level_name = "Sky Islands"
+	buttons_needed = 4
 	spawn_point = Vector3(0, 1.0, 0)
-	fall_limit = -22.0
+	fall_limit = -23.0
 	camera_base_distance = 40.0
 	camera_distance = camera_base_distance
 	camera_pitch = 0.42
 
-	# --- expansive arena ---
-	add_platform("Ground", Vector3(0, 0, 0), Vector3(32, 0.4, 32))
-	add_platform("L0_0", Vector3(-12, 2.2, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_0", Vector3(-6, 2.2, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_0", Vector3(0, 2.2, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_0", Vector3(6, 2.2, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_0", Vector3(12, 2.2, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_1", Vector3(-12, 4.4, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_1", Vector3(-6, 4.4, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_1", Vector3(0, 4.4, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_1", Vector3(6, 4.4, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_1", Vector3(12, 4.4, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_2", Vector3(-12, 6.6, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_2", Vector3(-6, 6.6, -3), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L2_2", Vector3(0, 6.6, 0), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L3_2", Vector3(6, 6.6, 0), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L4_2", Vector3(12, 6.6, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_3", Vector3(-12, 8.8, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_3", Vector3(-6, 8.8, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_3", Vector3(0, 8.8, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_3", Vector3(6, 8.8, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_3", Vector3(12, 8.8, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_4", Vector3(-12, 11.0, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_4", Vector3(-6, 11.0, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_4", Vector3(0, 11.0, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_4", Vector3(6, 11.0, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_4", Vector3(12, 11.0, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_5", Vector3(-12, 13.2, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_5", Vector3(-6, 13.2, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_5", Vector3(0, 13.2, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_5", Vector3(6, 13.2, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_5", Vector3(12, 13.2, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_6", Vector3(-12, 15.4, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_6", Vector3(-6, 15.4, -3), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L2_6", Vector3(0, 15.4, 0), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L3_6", Vector3(6, 15.4, 0), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L4_6", Vector3(12, 15.4, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_7", Vector3(-12, 17.6, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_7", Vector3(-6, 17.6, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_7", Vector3(0, 17.6, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_7", Vector3(6, 17.6, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_7", Vector3(12, 17.6, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_8", Vector3(-12, 19.8, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_8", Vector3(-6, 19.8, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_8", Vector3(0, 19.8, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_8", Vector3(6, 19.8, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_8", Vector3(12, 19.8, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_9", Vector3(-12, 22.0, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_9", Vector3(-6, 22.0, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_9", Vector3(0, 22.0, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_9", Vector3(6, 22.0, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_9", Vector3(12, 22.0, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_10", Vector3(-12, 24.2, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_10", Vector3(-6, 24.2, -3), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L2_10", Vector3(0, 24.2, 0), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L3_10", Vector3(6, 24.2, 0), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L4_10", Vector3(12, 24.2, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_11", Vector3(-12, 26.4, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_11", Vector3(-6, 26.4, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_11", Vector3(0, 26.4, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_11", Vector3(6, 26.4, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_11", Vector3(12, 26.4, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("Top", Vector3(0, 28.6, 0), Vector3(5.5, 0.4, 5.5))
-	add_platform("SL2", Vector3(-17, 6.6, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR2", Vector3(17, 6.6, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL5", Vector3(-17, 13.2, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR5", Vector3(17, 13.2, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL8", Vector3(-17, 19.8, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR8", Vector3(17, 19.8, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL11", Vector3(-17, 26.4, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR11", Vector3(17, 26.4, 0), Vector3(3.2, 0.4, 3.2))
-
-	# --- tall pillars (grapple anchors) ---
-	add_pillar("Pillar1", Vector3(-9.0, 16.3, -7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar2", Vector3(-9.0, 16.3, 7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar3", Vector3(-3.0, 16.3, -7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar4", Vector3(-3.0, 16.3, 7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar5", Vector3(3.0, 16.3, -7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar6", Vector3(3.0, 16.3, 7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar7", Vector3(9.0, 16.3, -7), Vector3(2.6, 34.6, 2.6))
-	add_pillar("Pillar8", Vector3(9.0, 16.3, 7), Vector3(2.6, 34.6, 2.6))
-
-	# --- climbable walls ---
+	# --- sky islands: floating isles at mixed heights over the lava ---
+	add_platform("Ground", Vector3(0, 0, 0), Vector3(30, 0.4, 30))
+	add_platform("I0", Vector3(0, 2.2, 0), Vector3(5, 0.4, 5))
+	add_platform("I1", Vector3(6, 4.4, 5), Vector3(4, 0.4, 4))
+	add_platform("I2", Vector3(-1, 6.6, 8), Vector3(4, 0.4, 4))
+	add_platform("I3", Vector3(-7, 8.8, 4), Vector3(4, 0.4, 4), "ice")
+	add_platform("I4", Vector3(-8, 11.0, -4), Vector3(4, 0.4, 4))
+	add_platform("I5", Vector3(-2, 13.2, -8), Vector3(4, 0.4, 4))
+	add_platform("I6", Vector3(5, 15.4, -6), Vector3(4, 0.4, 4), "ice")
+	add_platform("I7", Vector3(8, 17.6, 1), Vector3(4, 0.4, 4))
+	add_platform("I8", Vector3(2, 19.8, 7), Vector3(4, 0.4, 4), "ice")
+	add_platform("I9", Vector3(-4, 22.0, 4), Vector3(5, 0.4, 5))
+	add_platform("Top", Vector3(0, 24.2, 0), Vector3(5.0, 0.4, 5.0))
 
 	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(-12, 26.400000000000002, 0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
-	add_moving_platform("Move2", Vector3(-6, 26.400000000000002, 6), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
-	add_moving_platform("Move3", Vector3(0, 26.400000000000002, 0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
+	add_moving_platform("Move1", Vector3(4.5, 13.0, 0), Vector3(3.0, 0.4, 3.0), "x", 7.0, 2.0)
+	add_moving_platform("Move2", Vector3(-4.5, 17.0, -3), Vector3(3.0, 0.4, 3.0), "y", 5.0, 2.2)
+	add_moving_platform("Move3", Vector3(0, 21.0, 9), Vector3(3.0, 0.4, 3.0), "z", 5.0, 2.2)
 
 	# --- bounce pads ---
-	add_bounce_pad("Pad1", Vector3(0, 15.4, 0), Vector3(0, 1, 0), Vector3(3.0, 0.4, 3.0))
+	add_bounce_pad("Pad1", Vector3(0, 9.0, 0), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
+	add_bounce_pad("Pad2", Vector3(-2, 15.0, -2), Vector3(0,1,0), Vector3(3.0,0.4,3.0))
 
 	# --- cannons ---
-	add_cannon("Cannon1", Vector3(-12, 7.3, 3), 3.2, 13.0)
-	add_cannon("Cannon2", Vector3(-6, 13.9, 0), 3.2, 13.0)
-	add_cannon("Cannon3", Vector3(0, 20.5, 0), 3.2, 13.0)
-	add_cannon("Cannon4", Vector3(6, 27.1, -3), 3.2, 13.0)
+	add_cannon("Cannon1", Vector3(6, 5.1, 5), 3.3, 13.0)
+	add_cannon("Cannon2", Vector3(-8, 11.7, -4), 3.3, 13.0)
+	add_cannon("Cannon3", Vector3(8, 18.3, 1), 3.3, 13.0)
 
 	# --- buttons + exit ---
-	add_button("Button_SL2", Vector3(-17, 6.9, 0))
-	add_button("Button_SR2", Vector3(17, 6.9, 0))
-	add_button("Button_SL5", Vector3(-17, 13.5, 0))
-	add_button("Button_SR5", Vector3(17, 13.5, 0))
-	add_button("Button_SL8", Vector3(-17, 20.1, 0))
-	add_exit("Exit", Vector3(0, 30.0, 0))
-
-	add_player(spawn_point)
-	add_lava(-12.0, 1.35)
-	add_camera(Vector3(0, 18, 28), Vector3(0, 15, 0))
-
-func build_level_10():
-	level_name = "The Ascent"
-	buttons_needed = 6
-	spawn_point = Vector3(0, 1.0, 0)
-	fall_limit = -23.0
-	camera_base_distance = 44.0
-	camera_distance = camera_base_distance
-	camera_pitch = 0.42
-
-	# --- expansive arena ---
-	add_platform("Ground", Vector3(0, 0, 0), Vector3(36, 0.4, 36))
-	add_platform("L0_0", Vector3(-12, 2.2, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_0", Vector3(-6, 2.2, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_0", Vector3(0, 2.2, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_0", Vector3(6, 2.2, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_0", Vector3(12, 2.2, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_1", Vector3(-12, 4.4, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_1", Vector3(-6, 4.4, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_1", Vector3(0, 4.4, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_1", Vector3(6, 4.4, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_1", Vector3(12, 4.4, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_2", Vector3(-12, 6.6, 3), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L1_2", Vector3(-6, 6.6, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_2", Vector3(0, 6.6, 0), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L3_2", Vector3(6, 6.6, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_2", Vector3(12, 6.6, 3), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L0_3", Vector3(-12, 8.8, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_3", Vector3(-6, 8.8, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_3", Vector3(0, 8.8, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_3", Vector3(6, 8.8, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_3", Vector3(12, 8.8, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_4", Vector3(-12, 11.0, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_4", Vector3(-6, 11.0, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_4", Vector3(0, 11.0, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_4", Vector3(6, 11.0, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_4", Vector3(12, 11.0, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_5", Vector3(-12, 13.2, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_5", Vector3(-6, 13.2, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_5", Vector3(0, 13.2, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_5", Vector3(6, 13.2, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_5", Vector3(12, 13.2, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_6", Vector3(-12, 15.4, 3), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L1_6", Vector3(-6, 15.4, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_6", Vector3(0, 15.4, 0), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L3_6", Vector3(6, 15.4, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_6", Vector3(12, 15.4, 3), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L0_7", Vector3(-12, 17.6, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_7", Vector3(-6, 17.6, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_7", Vector3(0, 17.6, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_7", Vector3(6, 17.6, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_7", Vector3(12, 17.6, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_8", Vector3(-12, 19.8, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_8", Vector3(-6, 19.8, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_8", Vector3(0, 19.8, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_8", Vector3(6, 19.8, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_8", Vector3(12, 19.8, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_9", Vector3(-12, 22.0, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_9", Vector3(-6, 22.0, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_9", Vector3(0, 22.0, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_9", Vector3(6, 22.0, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_9", Vector3(12, 22.0, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_10", Vector3(-12, 24.2, 3), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L1_10", Vector3(-6, 24.2, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_10", Vector3(0, 24.2, 0), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L3_10", Vector3(6, 24.2, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_10", Vector3(12, 24.2, 3), Vector3(3.3, 0.4, 3.3), "ice")
-	add_platform("L0_11", Vector3(-12, 26.4, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_11", Vector3(-6, 26.4, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_11", Vector3(0, 26.4, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_11", Vector3(6, 26.4, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_11", Vector3(12, 26.4, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L0_12", Vector3(-12, 28.6, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L1_12", Vector3(-6, 28.6, 3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L2_12", Vector3(0, 28.6, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("L3_12", Vector3(6, 28.6, -3), Vector3(3.3, 0.4, 3.3))
-	add_platform("L4_12", Vector3(12, 28.6, 0), Vector3(3.3, 0.4, 3.3))
-	add_platform("Top", Vector3(0, 30.8, 0), Vector3(5.5, 0.4, 5.5))
-	add_platform("SL2", Vector3(-17, 6.6, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR2", Vector3(17, 6.6, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL5", Vector3(-17, 13.2, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR5", Vector3(17, 13.2, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL8", Vector3(-17, 19.8, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR8", Vector3(17, 19.8, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SL11", Vector3(-17, 26.4, 0), Vector3(3.2, 0.4, 3.2))
-	add_platform("SR11", Vector3(17, 26.4, 0), Vector3(3.2, 0.4, 3.2))
-
-	# --- tall pillars (grapple anchors) ---
-	add_pillar("Pillar1", Vector3(-9.0, 17.4, -7), Vector3(2.6, 36.8, 2.6))
-	add_pillar("Pillar2", Vector3(-9.0, 17.4, 7), Vector3(2.6, 36.8, 2.6))
-	add_pillar("Pillar3", Vector3(-3.0, 17.4, -7), Vector3(2.6, 36.8, 2.6))
-	add_pillar("Pillar4", Vector3(-3.0, 17.4, 7), Vector3(2.6, 36.8, 2.6))
-	add_pillar("Pillar5", Vector3(3.0, 17.4, -7), Vector3(2.6, 36.8, 2.6))
-	add_pillar("Pillar6", Vector3(3.0, 17.4, 7), Vector3(2.6, 36.8, 2.6))
-	add_pillar("Pillar7", Vector3(9.0, 17.4, -7), Vector3(2.6, 36.8, 2.6))
-	add_pillar("Pillar8", Vector3(9.0, 17.4, 7), Vector3(2.6, 36.8, 2.6))
-
-	# --- climbable walls ---
-
-	# --- moving platforms ---
-	add_moving_platform("Move1", Vector3(-12, 28.6, 0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
-	add_moving_platform("Move2", Vector3(-6, 28.6, 6), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
-	add_moving_platform("Move3", Vector3(0, 28.6, 0), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
-	add_moving_platform("Move4", Vector3(6, 28.6, 6), Vector3(3.0, 0.4, 3.0), "x", 6.0, 2.0)
-
-	# --- bounce pads ---
-	add_bounce_pad("Pad1", Vector3(0, 15.4, 0), Vector3(0, 1, 0), Vector3(3.0, 0.4, 3.0))
-
-	# --- cannons ---
-	add_cannon("Cannon1", Vector3(-12, 7.3, 3), 3.2, 13.0)
-	add_cannon("Cannon2", Vector3(-6, 13.9, 0), 3.2, 13.0)
-	add_cannon("Cannon3", Vector3(0, 20.5, 0), 3.2, 13.0)
-	add_cannon("Cannon4", Vector3(6, 27.1, -3), 3.2, 13.0)
-
-	# --- buttons + exit ---
-	add_button("Button_SL2", Vector3(-17, 6.9, 0))
-	add_button("Button_SR2", Vector3(17, 6.9, 0))
-	add_button("Button_SL5", Vector3(-17, 13.5, 0))
-	add_button("Button_SR5", Vector3(17, 13.5, 0))
-	add_button("Button_SL8", Vector3(-17, 20.1, 0))
-	add_button("Button_SR8", Vector3(17, 20.1, 0))
-	add_exit("Exit", Vector3(0, 32.2, 0))
+	add_button("Button_I2", Vector3(-1, 6.9, 8))
+	add_button("Button_I5", Vector3(-2, 13.5, -8))
+	add_button("Button_I8", Vector3(2, 20.1, 7))
+	add_button("Button_I9", Vector3(-4, 22.3, 4))
+	add_exit("Exit", Vector3(0, 25.6, 0))
 
 	add_player(spawn_point)
 	add_lava(-13.0, 1.50)
-	add_camera(Vector3(0, 20, 30), Vector3(0, 16, 0))
+	add_camera(Vector3(0, 16, 24), Vector3(0, 13, 0))
