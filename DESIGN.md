@@ -177,6 +177,24 @@ height and can be zoomed with the mouse wheel.
 
 ---
 
+## Meta Systems: Menu, Customization & Stats
+
+- **Main menu** (shown on launch) — **START / STATS / CUSTOMIZATION / END**, styled to match
+  the game (orange Cinzel title, pixel-font buttons).
+- **Customization** — R/G/B sliders (0–255) with a live preview; the chosen colour tints the
+  player's ball and is persisted to `user://floor_is_lava.cfg`.
+- **Statistics** — a persistent **death counter** on the HUD (reset only on a new game),
+  plus **total jumps** and **total shifts (dashes)**. Each chamber's completion **time** is
+  recorded individually.
+- **End-of-game screen** — after the final chamber, shows overall deaths/jumps/shifts/total
+  time and a per-level breakdown.
+- **Portal exits** — every exit is a Nether-style portal (obsidian frame, glowing animated
+  purple interior, rising particles, floating EXIT label). It dims while locked and lights up
+  (green label) once the chamber's buttons are pressed; touching it clears the chamber exactly
+  as before.
+
+---
+
 ## 5. Setting and Story
 
 ### Setting

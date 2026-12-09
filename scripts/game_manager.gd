@@ -11,7 +11,7 @@ extends Node3D
 
 # ------------------------------------------------------------------ state
 
-enum GameState { PLAYING, LEVEL_COMPLETE, GAME_OVER }
+enum GameState { PLAYING, LEVEL_COMPLETE, GAME_OVER, MENU, STATS, CUSTOMIZATION }
 
 var current_state: int = GameState.PLAYING
 var current_level: int = 0
@@ -102,6 +102,52 @@ var win_overlay: ColorRect = null
 var win_fade: float = 0.0
 var game_finished: bool = false
 
+# ------------------------------------------------------------------ menus, stats & customization
+const SAVE_PATH: String = "user://floor_is_lava.cfg"
+
+# overall (run) statistics - persist across levels and restarts
+var stat_deaths: int = 0
+var stat_jumps: int = 0
+var stat_shifts: int = 0
+var stat_total_time: float = 0.0
+var stat_levels: Array = []          # one dict per completed level
+
+# live per-level counters
+var lv_deaths: int = 0
+var lv_jumps: int = 0
+var lv_shifts: int = 0
+var _level_recorded: bool = false
+
+# player customization
+var ball_color: Color = Color(0.20, 0.55, 1.00)
+
+# portal exit (rebuilt each level)
+var exit_portal_mat: StandardMaterial3D = null
+var exit_particles: CPUParticles3D = null
+var exit_label: Label3D = null
+var exit_is_open: bool = false
+var _exit_scroll: float = 0.0
+
+# ui roots
+var ui_layer: CanvasLayer = null
+var menu_root: Control = null
+var stats_root: Control = null
+var custom_root: Control = null
+var menu_first_button: Button = null
+var stats_overall_label: Label = null
+var stats_grid: GridContainer = null
+var stats_back_btn: Button = null
+var stats_again_btn: Button = null
+var stats_menu_btn: Button = null
+var stats_quit_btn: Button = null
+var _stats_is_end: bool = false
+var custom_preview: ColorRect = null
+var custom_sliders: Dictionary = {}
+var custom_value_labels: Dictionary = {}
+
+var _cli_mode: bool = false
+var _no_save: bool = false
+
 # ------------------------------------------------------------------ setup
 
 var _dbg_t: float = 0.0
@@ -109,34 +155,85 @@ var _shot_frames: int = -1
 var _dieshot: bool = false
 var _winshot: bool = false
 var _winshot_final: bool = false
+var _shot_menu: String = ""
+var _shot_end: bool = false
+var _shot_portal: bool = false
 
 func _ready():
 	print("=== The Floor Is Lava - v1.0 ===")
 	setup_input()
 	setup_environment()
-	setup_ui()
 	var args := OS.get_cmdline_user_args()
 	var start_level := 0
 	for a in args:
 		if a.begins_with("--shot="):
 			start_level = int(a.substr(7))
 			_shot_frames = 0
+			_cli_mode = true
 		elif a.begins_with("--level="):
 			start_level = int(a.substr(8))
+			_cli_mode = true
 		elif a == "--shot":
 			_shot_frames = 0
+			_cli_mode = true
+		elif a == "--portalshot":
+			_shot_frames = 0
+			_shot_portal = true
+			_cli_mode = true
 		elif a == "--dieshot":
 			_shot_frames = 0
 			_dieshot = true
+			_cli_mode = true
 		elif a == "--winshot":
 			_shot_frames = 0
 			_winshot = true
+			_cli_mode = true
 		elif a == "--finalshot":
 			_shot_frames = 0
 			_winshot = true
 			_winshot_final = true
+			_cli_mode = true
+		elif a == "--endshot":
+			_shot_frames = 0
+			_winshot = true
+			_winshot_final = true
+			_shot_end = true
+			_cli_mode = true
+		elif a == "--shotmenu":
+			_shot_frames = 0
+			_shot_menu = "menu"
+		elif a == "--shotstats":
+			_shot_frames = 0
+			_shot_menu = "stats"
+		elif a == "--shotcustom":
+			_shot_frames = 0
+			_shot_menu = "custom"
+	if args.has("--selftest") or args.has("--endtest") or args.has("--debug-physics"):
+		_cli_mode = true
+	if args.has("--selftest") or args.has("--endtest"):
+		_no_save = true
+	if _shot_frames >= 0:
+		_no_save = true
+	load_save()
+	setup_ui()
 	current_level = start_level
-	load_level(start_level)
+	if _cli_mode:
+		# automated test / screenshot modes skip the menu and load a level directly
+		load_level(start_level)
+	else:
+		show_main_menu()
+		if _shot_menu == "stats":
+			# seed some sample rows so the stats layout is visible in screenshots
+			stat_levels.clear()
+			for i in range(9):
+				stat_levels.append({"num": i + 1, "name": "Chamber %d" % (i + 1), "deaths": i % 3, "jumps": 6 + i, "shifts": i, "time": 9.5 + i * 3.25})
+			stat_deaths = 7
+			stat_jumps = 61
+			stat_shifts = 19
+			stat_total_time = 216.4
+			show_stats_screen(false)
+		elif _shot_menu == "custom":
+			show_customization()
 	if args.has("--selftest"):
 		_run_selftest()
 	if args.has("--endtest"):
@@ -180,6 +277,7 @@ func setup_environment():
 func setup_ui():
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	ui_layer = layer
 
 	# load the death font + sfx if present (original OFL font & synthesized sound)
 	if ResourceLoader.exists("res://assets/fonts/Cinzel.ttf"):
@@ -215,7 +313,7 @@ func setup_ui():
 	if ResourceLoader.exists("res://assets/audio/you_died.wav"):
 		death_sfx.stream = load("res://assets/audio/you_died.wav")
 	death_sfx.volume_db = -3.0
-	add_child(death_sfx)
+	layer.add_child(death_sfx)
 
 	# WIN overlay
 	win_overlay = ColorRect.new()
@@ -308,24 +406,50 @@ func setup_ui():
 	controls_panel.add_child(cl)
 	layer.add_child(controls_panel)
 
+	# ---- menu / stats / customization screens ----
+	build_main_menu()
+	build_stats_screen()
+	build_customization_screen()
+
 # ------------------------------------------------------------------ loop
 
 func _process(delta: float):
 	update_hud()
+	_animate_portal(delta)
 	# optional screenshot mode: run with  -- --shot
 	if _shot_frames >= 0:
 		_shot_frames += 1
 		if _dieshot and _shot_frames == 20:
 			kill_player("debug")
+		if _shot_portal and _shot_frames == 20 and player and exit_node:
+			set_exit_open(true)
+			camera_distance = 8.0
+		if _shot_portal and _shot_frames >= 20 and player and exit_node:
+			player.position = exit_node.position + Vector3(0.0, 0.0, -3.6)
+			player.velocity = Vector3.ZERO
 		if _winshot and _shot_frames == 20:
 			if _winshot_final:
 				current_level = total_levels - 1
+				if _shot_end:
+					stat_levels.clear()
+					for i in range(9):
+						stat_levels.append({"num": i + 1, "name": "Chamber %d" % (i + 1), "deaths": i % 3, "jumps": 6 + i, "shifts": i, "time": 9.5 + i * 3.25})
+					stat_deaths = 7
+					stat_jumps = 61
+					stat_shifts = 19
+					stat_total_time = 216.4
 			complete_level()
 			win_fade = 1.0
+			if _shot_end:
+				transition_timer = 0.0
 		if _shot_frames == 110:
 			await RenderingServer.frame_post_draw
 			var img := get_viewport().get_texture().get_image()
 			var shot_path := "/tmp/floor_shot_%d.png" % (current_level + 1)
+			if _shot_menu != "":
+				shot_path = "/tmp/menu_shot_%s.png" % _shot_menu
+			elif _shot_end:
+				shot_path = "/tmp/end_shot.png"
 			img.save_png(shot_path)
 			print("[shot] saved ", shot_path)
 			get_tree().quit()
@@ -353,7 +477,8 @@ func _process(delta: float):
 			if transition_timer <= 0:
 				if game_finished:
 					print("=== CONGRATULATIONS - ALL CHAMBERS CLEARED ===")
-					get_tree().quit()
+					hide_win_screen()
+					show_stats_screen(true)
 					return
 				hide_win_screen()
 				advance_level()
@@ -373,6 +498,15 @@ func _physics_process(delta: float):
 
 # input: RMB (hold) = orbit camera, wheel = zoom
 func _input(event: InputEvent):
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_F11:
+			toggle_fullscreen()
+			return
+		if event.physical_keycode == KEY_ESCAPE and (current_state == GameState.STATS or current_state == GameState.CUSTOMIZATION):
+			show_main_menu()
+			return
+	if current_state != GameState.PLAYING:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		right_mouse_held = event.pressed
 	elif event is InputEventMouseMotion and right_mouse_held:
@@ -392,8 +526,6 @@ func _input(event: InputEvent):
 			KEY_P:
 				if debug_open:
 					skip_level()
-			KEY_F11:
-				toggle_fullscreen()
 
 func toggle_fullscreen():
 	if DisplayServer.get_name() == "headless":
@@ -636,9 +768,13 @@ func update_game(delta: float):
 		if on_floor:
 			player.velocity.y = JUMP_VELOCITY
 			jumps_used = 1
+			lv_jumps += 1
+			stat_jumps += 1
 		elif jumps_used < MAX_JUMPS:
 			player.velocity.y = max(player.velocity.y, DOUBLE_JUMP_VELOCITY)
 			jumps_used += 1
+			lv_jumps += 1
+			stat_jumps += 1
 
 	# ---- camera-relative dash (Shift): thrust towards where the camera is facing
 	dash_cooldown = max(0.0, dash_cooldown - delta)
@@ -652,6 +788,8 @@ func update_game(delta: float):
 			fwd = Vector3(0, 0, -1)
 		player.velocity = fwd.normalized() * DASH_SPEED
 		dash_cooldown = DASH_COOLDOWN
+		lv_shifts += 1
+		stat_shifts += 1
 
 	was_on_floor = on_floor
 
@@ -769,8 +907,7 @@ func update_game(delta: float):
 				print("Button ", buttons_pressed, "/", buttons_needed)
 				if buttons_pressed >= buttons_needed:
 					exit_open = true
-					if exit_node:
-						_recolor(exit_node, Color(0.2, 1.0, 0.3))
+					set_exit_open(true)
 					print("Exit unlocked!")
 
 	# ---- exit
@@ -799,7 +936,8 @@ func update_hud():
 		return
 	var dying := current_state == GameState.GAME_OVER
 	var winning := current_state == GameState.LEVEL_COMPLETE
-	hud.visible = not dying and not winning
+	var in_menu := current_state == GameState.MENU or current_state == GameState.STATS or current_state == GameState.CUSTOMIZATION
+	hud.visible = not dying and not winning and not in_menu
 	var status := ""
 	match current_state:
 		GameState.GAME_OVER: status = "  <DEAD>"
@@ -807,12 +945,12 @@ func update_hud():
 	var climb_txt := "CLIMBING" if climbing else "        "
 	var jumps_left: int = max(0, MAX_JUMPS - jumps_used)
 	var dash_txt := "DASH" if dash_cooldown > 0.0 else "    "
-	hud.text = "CHAMBER %d/%d  -  %s    TIME %.1fs    BUTTONS %d/%d    STAMINA %3d%%    JUMPS %d    %s%s%s" % [
+	hud.text = "CHAMBER %d/%d  -  %s    TIME %.1fs    BUTTONS %d/%d    DEATHS %d    STAMINA %3d%%    JUMPS %d    %s%s%s" % [
 		current_level + 1, total_levels, level_name.to_upper(), level_time,
-		buttons_pressed, buttons_needed, int(stamina), jumps_left, climb_txt, dash_txt, status
+		buttons_pressed, buttons_needed, stat_deaths, int(stamina), jumps_left, climb_txt, dash_txt, status
 	]
 	if controls_panel:
-		controls_panel.visible = show_help and not dying and not winning
+		controls_panel.visible = show_help and not dying and not winning and not in_menu
 		if controls_panel.visible:
 			controls_panel.position = Vector2(24, get_viewport().get_visible_rect().size.y - controls_panel.size.y - 24)
 	if debug_label:
@@ -825,7 +963,7 @@ func update_hud():
 		else:
 			debug_label.visible = false
 	if center_msg:
-		if message != "" and not dying:
+		if message != "" and not dying and not in_menu:
 			center_msg.text = message
 			center_msg.visible = true
 		else:
@@ -837,6 +975,9 @@ func kill_player(reason: String):
 	if dead:
 		return
 	dead = true
+	stat_deaths += 1
+	lv_deaths += 1
+	save_game()
 	print("Death: ", reason)
 	message = ""                       # the death screen replaces the text message
 	death_fade = 0.0
@@ -874,13 +1015,25 @@ func respawn_player():
 	for b in buttons:
 		b.set_meta("activated", false)
 		_recolor(b, Color(1.0, 0.35, 0.2))
-	if exit_node:
-		_recolor(exit_node, Color(0.9, 0.85, 0.3))
+	set_exit_open(false)
 	current_state = GameState.PLAYING
 
 func complete_level():
 	print("Level ", current_level + 1, " complete in ", snapped(level_time, 0.1), "s!")
 	message = ""
+	# record this level's statistics (once)
+	if not _level_recorded:
+		_level_recorded = true
+		stat_total_time += level_time
+		stat_levels.append({
+			"num": current_level + 1,
+			"name": level_name,
+			"deaths": lv_deaths,
+			"jumps": lv_jumps,
+			"shifts": lv_shifts,
+			"time": level_time,
+		})
+		save_game()
 	game_finished = (current_level + 1 >= total_levels)
 	win_fade = 0.0
 	if win_label:
@@ -889,16 +1042,14 @@ func complete_level():
 		win_label.modulate = Color(1, 1, 1, 0)
 	if win_sub_label:
 		if game_finished:
-			win_sub_label.text = "CONGRATULATIONS\nYou escaped every chamber."
-			win_sub_label.visible = true
-			win_sub_label.modulate = Color(1, 1, 1, 0)
+			win_sub_label.text = "CONGRATULATIONS\nYou escaped every chamber.\nTotal time: %s" % fmt_time(stat_total_time)
 		else:
-			win_sub_label.text = "Chamber %d of %d cleared" % [current_level + 1, total_levels]
-			win_sub_label.visible = true
-			win_sub_label.modulate = Color(1, 1, 1, 0)
+			win_sub_label.text = "Chamber %d of %d cleared\nTime: %s" % [current_level + 1, total_levels, fmt_time(level_time)]
+		win_sub_label.visible = true
+		win_sub_label.modulate = Color(1, 1, 1, 0)
 	current_state = GameState.LEVEL_COMPLETE
 	if game_finished:
-		transition_timer = 6.0     # read the ending, then the game closes itself
+		transition_timer = 3.2     # read the ending, then show the statistics screen
 	else:
 		transition_timer = 2.0
 
@@ -918,6 +1069,438 @@ func advance_level():
 		print("=== YOU ESCAPED ALL CHAMBERS ===")
 		current_level = 0
 	load_level(current_level)
+
+# ------------------------------------------------------------------ menus & persistence
+
+func load_save():
+	ball_color = Color(0.20, 0.55, 1.00)
+	stat_deaths = 0
+	stat_jumps = 0
+	stat_shifts = 0
+	stat_total_time = 0.0
+	stat_levels = []
+	var cf := ConfigFile.new()
+	if cf.load(SAVE_PATH) != OK:
+		return
+	ball_color = Color(
+		cf.get_value("player", "r", ball_color.r),
+		cf.get_value("player", "g", ball_color.g),
+		cf.get_value("player", "b", ball_color.b))
+	stat_deaths = int(cf.get_value("stats", "deaths", 0))
+	stat_jumps = int(cf.get_value("stats", "jumps", 0))
+	stat_shifts = int(cf.get_value("stats", "shifts", 0))
+	stat_total_time = float(cf.get_value("stats", "total_time", 0.0))
+	var lv = cf.get_value("stats", "levels", [])
+	if lv is Array:
+		stat_levels = lv
+
+func save_game():
+	if _no_save:
+		return
+	var cf := ConfigFile.new()
+	cf.set_value("player", "r", ball_color.r)
+	cf.set_value("player", "g", ball_color.g)
+	cf.set_value("player", "b", ball_color.b)
+	cf.set_value("stats", "deaths", stat_deaths)
+	cf.set_value("stats", "jumps", stat_jumps)
+	cf.set_value("stats", "shifts", stat_shifts)
+	cf.set_value("stats", "total_time", stat_total_time)
+	cf.set_value("stats", "levels", stat_levels)
+	cf.save(SAVE_PATH)
+
+func apply_ball_color():
+	if player_mesh and player_mesh.material_override is StandardMaterial3D:
+		var m: StandardMaterial3D = player_mesh.material_override
+		m.albedo_color = ball_color
+		m.emission = ball_color
+
+func reset_run_stats():
+	stat_deaths = 0
+	stat_jumps = 0
+	stat_shifts = 0
+	stat_total_time = 0.0
+	stat_levels = []
+	lv_deaths = 0
+	lv_jumps = 0
+	lv_shifts = 0
+	save_game()
+
+func start_new_game():
+	reset_run_stats()
+	current_state = GameState.PLAYING
+	hide_all_menus()
+	current_level = 0
+	load_level(0)
+
+func quit_game():
+	get_tree().quit()
+
+func hide_all_menus():
+	if menu_root:
+		menu_root.visible = false
+	if stats_root:
+		stats_root.visible = false
+	if custom_root:
+		custom_root.visible = false
+
+func show_main_menu():
+	current_state = GameState.MENU
+	hide_all_menus()
+	if menu_root:
+		menu_root.visible = true
+	if hud:
+		hud.visible = false
+	if controls_panel:
+		controls_panel.visible = false
+	if center_msg:
+		center_msg.visible = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if menu_first_button and menu_first_button.is_inside_tree():
+		menu_first_button.grab_focus()
+
+func show_customization():
+	current_state = GameState.CUSTOMIZATION
+	_sync_custom_widgets()
+	hide_all_menus()
+	if custom_root:
+		custom_root.visible = true
+	if hud:
+		hud.visible = false
+	if controls_panel:
+		controls_panel.visible = false
+	if center_msg:
+		center_msg.visible = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func show_stats_screen(is_end: bool):
+	_stats_is_end = is_end
+	current_state = GameState.STATS
+	refresh_stats()
+	hide_all_menus()
+	if stats_root:
+		stats_root.visible = true
+	if hud:
+		hud.visible = false
+	if controls_panel:
+		controls_panel.visible = false
+	if center_msg:
+		center_msg.visible = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if stats_back_btn:
+		stats_back_btn.visible = not is_end
+	if stats_again_btn:
+		stats_again_btn.visible = is_end
+	if stats_menu_btn:
+		stats_menu_btn.visible = is_end
+	if stats_quit_btn:
+		stats_quit_btn.visible = is_end
+
+func refresh_stats():
+	if stats_overall_label == null:
+		return
+	stats_overall_label.text = "OVERALL        Deaths: %d        Jumps: %d        Shifts: %d        Total time: %s" % [
+		stat_deaths, stat_jumps, stat_shifts, fmt_time(stat_total_time)]
+	for c in stats_grid.get_children():
+		stats_grid.remove_child(c)
+		c.queue_free()
+	_grid_cell("LEVEL", Color(1.0, 0.75, 0.3), true)
+	_grid_cell("DEATHS", Color(1.0, 0.75, 0.3), true)
+	_grid_cell("JUMPS", Color(1.0, 0.75, 0.3), true)
+	_grid_cell("SHIFTS", Color(1.0, 0.75, 0.3), true)
+	_grid_cell("TIME", Color(1.0, 0.75, 0.3), true)
+	if stat_levels.is_empty():
+		for i in range(5):
+			_grid_cell("-" if i == 0 else "0", Color(0.72, 0.74, 0.82), false)
+	else:
+		for row in stat_levels:
+			_grid_cell("%d. %s" % [int(row.get("num", 0)), str(row.get("name", ""))], Color(0.93, 0.95, 1.0), false)
+			_grid_cell(str(int(row.get("deaths", 0))), Color(0.93, 0.95, 1.0), false)
+			_grid_cell(str(int(row.get("jumps", 0))), Color(0.93, 0.95, 1.0), false)
+			_grid_cell(str(int(row.get("shifts", 0))), Color(0.93, 0.95, 1.0), false)
+			_grid_cell(fmt_time(float(row.get("time", 0.0))), Color(0.93, 0.95, 1.0), false)
+
+func _grid_cell(text: String, col: Color, header: bool):
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_font_size_override("font_size", 18 if header else 16)
+	if pixel_font:
+		l.add_theme_font_override("font", pixel_font)
+	stats_grid.add_child(l)
+
+func _sync_custom_widgets():
+	var r := int(round(ball_color.r * 255.0))
+	var g := int(round(ball_color.g * 255.0))
+	var b := int(round(ball_color.b * 255.0))
+	for pair in [["r", r], ["g", g], ["b", b]]:
+		var which: String = pair[0]
+		var val: int = pair[1]
+		if custom_sliders.has(which):
+			custom_sliders[which].set_value_no_signal(val)
+		if custom_value_labels.has(which):
+			custom_value_labels[which].text = str(val)
+	if custom_preview:
+		custom_preview.color = ball_color
+
+func _on_color_changed(value: float, which: String):
+	var r := ball_color.r
+	var g := ball_color.g
+	var b := ball_color.b
+	match which:
+		"r": r = value / 255.0
+		"g": g = value / 255.0
+		"b": b = value / 255.0
+	ball_color = Color(r, g, b)
+	if custom_preview:
+		custom_preview.color = ball_color
+	if custom_value_labels.has(which):
+		custom_value_labels[which].text = str(int(round(value)))
+	apply_ball_color()
+	save_game()
+
+# ---- menu widgets
+
+func _menu_stylebox(bg: Color, border: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(10)
+	s.content_margin_left = 18
+	s.content_margin_right = 18
+	s.content_margin_top = 10
+	s.content_margin_bottom = 10
+	return s
+
+func _style_button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(360, 56)
+	b.focus_mode = Control.FOCUS_ALL
+	if pixel_font:
+		b.add_theme_font_override("font", pixel_font)
+	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_color_override("font_color", Color(0.95, 0.93, 0.85))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.78, 0.32))
+	b.add_theme_color_override("font_focus_color", Color(1.0, 0.78, 0.32))
+	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.62, 0.2))
+	b.add_theme_stylebox_override("normal", _menu_stylebox(Color(0.10, 0.11, 0.15, 0.92), Color(1.0, 0.55, 0.12, 0.75)))
+	b.add_theme_stylebox_override("hover", _menu_stylebox(Color(0.20, 0.14, 0.08, 0.96), Color(1.0, 0.78, 0.32, 1.0)))
+	b.add_theme_stylebox_override("pressed", _menu_stylebox(Color(0.30, 0.16, 0.06, 0.98), Color(1.0, 0.62, 0.2, 1.0)))
+	b.add_theme_stylebox_override("focus", _menu_stylebox(Color(0.20, 0.14, 0.08, 0.96), Color(1.0, 0.78, 0.32, 1.0)))
+	b.add_theme_stylebox_override("disabled", _menu_stylebox(Color(0.10, 0.11, 0.15, 0.92), Color(1.0, 0.55, 0.12, 0.4)))
+	return b
+
+func _make_label(text: String, size: int, color: Color, use_souls: bool = false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	if use_souls and souls_font:
+		l.add_theme_font_override("font", souls_font)
+	elif pixel_font:
+		l.add_theme_font_override("font", pixel_font)
+	return l
+
+func build_main_menu():
+	menu_root = Control.new()
+	menu_root.name = "MainMenu"
+	menu_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	menu_root.visible = false
+	ui_layer.add_child(menu_root)
+
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.03, 0.03, 0.05, 0.97)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_root.add_child(bg)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_root.add_child(center)
+
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 14)
+	center.add_child(vb)
+
+	var title := _make_label("THE FLOOR IS LAVA", 72, Color(1.0, 0.5, 0.08), true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_constant_override("outline_size", 10)
+	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	vb.add_child(title)
+
+	var sub := _make_label("a rising-lava platformer", 18, Color(0.75, 0.78, 0.9))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(sub)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 26)
+	vb.add_child(spacer)
+
+	var b_start := _style_button("START")
+	b_start.pressed.connect(start_new_game)
+	vb.add_child(b_start)
+	menu_first_button = b_start
+
+	var b_stats := _style_button("STATS")
+	b_stats.pressed.connect(func(): show_stats_screen(false))
+	vb.add_child(b_stats)
+
+	var b_cust := _style_button("CUSTOMIZATION")
+	b_cust.pressed.connect(show_customization)
+	vb.add_child(b_cust)
+
+	var b_end := _style_button("END")
+	b_end.pressed.connect(quit_game)
+	vb.add_child(b_end)
+
+	var ver := _make_label("v1.0   -   mouse, or arrow keys + Enter", 14, Color(0.5, 0.52, 0.6))
+	ver.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ver.offset_top = -40
+	ver.offset_bottom = -16
+	ver.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_root.add_child(ver)
+
+func build_stats_screen():
+	stats_root = Control.new()
+	stats_root.name = "StatsScreen"
+	stats_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stats_root.visible = false
+	ui_layer.add_child(stats_root)
+
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.03, 0.03, 0.05, 0.97)
+	stats_root.add_child(bg)
+
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 80
+	vb.offset_right = -80
+	vb.offset_top = 28
+	vb.offset_bottom = -22
+	vb.add_theme_constant_override("separation", 14)
+	stats_root.add_child(vb)
+
+	var title := _make_label("STATISTICS", 48, Color(1.0, 0.5, 0.08), true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(title)
+
+	stats_overall_label = _make_label("", 20, Color(0.95, 0.93, 0.85))
+	stats_overall_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(stats_overall_label)
+
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _menu_stylebox(Color(0.05, 0.05, 0.08, 1.0), Color(1, 1, 1, 0.15)))
+	vb.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	panel.add_child(margin)
+
+	stats_grid = GridContainer.new()
+	stats_grid.columns = 5
+	stats_grid.add_theme_constant_override("h_separation", 44)
+	stats_grid.add_theme_constant_override("v_separation", 4)
+	margin.add_child(stats_grid)
+
+	var hb := HBoxContainer.new()
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("separation", 16)
+	vb.add_child(hb)
+
+	stats_back_btn = _style_button("BACK")
+	stats_back_btn.pressed.connect(show_main_menu)
+	hb.add_child(stats_back_btn)
+
+	stats_again_btn = _style_button("PLAY AGAIN")
+	stats_again_btn.pressed.connect(start_new_game)
+	hb.add_child(stats_again_btn)
+
+	stats_menu_btn = _style_button("MAIN MENU")
+	stats_menu_btn.pressed.connect(show_main_menu)
+	hb.add_child(stats_menu_btn)
+
+	stats_quit_btn = _style_button("END")
+	stats_quit_btn.pressed.connect(quit_game)
+	hb.add_child(stats_quit_btn)
+
+func build_customization_screen():
+	custom_root = Control.new()
+	custom_root.name = "CustomScreen"
+	custom_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	custom_root.visible = false
+	ui_layer.add_child(custom_root)
+
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.03, 0.03, 0.05, 0.97)
+	custom_root.add_child(bg)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	custom_root.add_child(center)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 18)
+	center.add_child(vb)
+
+	var title := _make_label("CUSTOMIZATION", 56, Color(1.0, 0.5, 0.08), true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(title)
+
+	var sub := _make_label("Choose your ball colour (R / G / B)", 18, Color(0.75, 0.78, 0.9))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(sub)
+
+	var pv_center := CenterContainer.new()
+	vb.add_child(pv_center)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", _menu_stylebox(Color(0.08, 0.08, 0.11, 1.0), Color(1, 1, 1, 0.22)))
+	pv_center.add_child(frame)
+	custom_preview = ColorRect.new()
+	custom_preview.custom_minimum_size = Vector2(180, 180)
+	custom_preview.color = ball_color
+	frame.add_child(custom_preview)
+
+	for spec in [["r", "RED"], ["g", "GREEN"], ["b", "BLUE"]]:
+		var which: String = spec[0]
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 14)
+		vb.add_child(hb)
+		var lab := _make_label(spec[1], 20, Color(0.95, 0.93, 0.85))
+		lab.custom_minimum_size = Vector2(90, 0)
+		hb.add_child(lab)
+		var sl := HSlider.new()
+		sl.min_value = 0
+		sl.max_value = 255
+		sl.step = 1
+		sl.custom_minimum_size = Vector2(340, 28)
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sl.value_changed.connect(_on_color_changed.bind(which))
+		hb.add_child(sl)
+		custom_sliders[which] = sl
+		var vl := _make_label("0", 20, Color(0.9, 0.9, 0.95))
+		vl.custom_minimum_size = Vector2(56, 0)
+		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		hb.add_child(vl)
+		custom_value_labels[which] = vl
+
+	var bc := CenterContainer.new()
+	vb.add_child(bc)
+	var back := _style_button("BACK")
+	back.pressed.connect(show_main_menu)
+	bc.add_child(back)
 
 # ------------------------------------------------------------------ builders
 
@@ -1040,11 +1623,26 @@ func _make_tex(kind: String) -> ImageTexture:
 						c = c.darkened(0.35)
 					if (y % 8) < 2 and x > 4 and x < 12:
 						c = c.darkened(0.22)
+				"portal":
+					# swirling nether-portal purple
+					var pd: float = sqrt(pow(x - 8, 2) + pow(y - 8, 2))
+					var pt: float = rng.randf()
+					if pt < 0.25:
+						c = Color(0.70, 0.30, 0.98)
+					elif pt < 0.55:
+						c = Color(0.46, 0.12, 0.88)
+					elif pt < 0.80:
+						c = Color(0.28, 0.05, 0.62)
+					else:
+						c = Color(0.11, 0.02, 0.30)
+					if int(pd) % 3 == 0:
+						c = c.lightened(0.12)
 				"ball":
-					c = Color(0.25, 0.70, 1.0)
+					# neutral / light so the player's chosen colour tints cleanly
+					c = Color(0.94, 0.96, 1.0)
 					if x % 8 == 0 or y % 8 == 0:
-						c = Color(0.12, 0.42, 0.72)
-					c = c.lightened(rng.randf_range(0.0, 0.06))
+						c = Color(0.60, 0.64, 0.72)
+					c = c.lightened(rng.randf_range(0.0, 0.05))
 				"mover":
 					c = Color(0.95, 0.72, 0.20)
 					if ((x + y) % 8) < 4:
@@ -1068,6 +1666,7 @@ func _tex_mat(kind: String, tile: Vector3) -> StandardMaterial3D:
 	m.albedo_texture = _make_tex(kind)
 	m.uv1_scale = tile
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.texture_repeat = true
 	return m
 
 func _is_tex_kind(kind: String) -> bool:
@@ -1284,27 +1883,114 @@ func add_button(name: String, pos: Vector3):
 	buttons.append(a)
 
 func add_exit(name: String, pos: Vector3):
+	# Minecraft / Nether-style portal exit (obsidian frame + glowing purple interior)
 	var a := Area3D.new()
 	a.name = name
 	a.position = pos
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.2, 3.5, 0.4)
+	box.size = Vector3(2.4, 3.6, 1.0)
 	cs.shape = box
 	a.add_child(cs)
-	var bm := BoxMesh.new()
-	bm.size = Vector3(2.2, 3.5, 0.4)
-	var etm := _tex_mat("exit", Vector3(1.0, 1.0, 1.0))
-	etm.emission_enabled = true
-	etm.emission = Color(0.9, 0.85, 0.3)
-	etm.emission_energy_multiplier = 1.1
-	var emi := MeshInstance3D.new()
-	emi.mesh = bm
-	emi.material_override = etm
-	a.add_child(emi)
 	a.set_meta("is_exit", true)
+
+	var W := 2.2
+	var H := 3.4
+	var T := 0.35
+	var D := 0.55
+	# obsidian frame
+	_portal_bar(a, Vector3(T, H + 2.0 * T, D), Vector3(-(W * 0.5 + T * 0.5), 0.0, 0.0))
+	_portal_bar(a, Vector3(T, H + 2.0 * T, D), Vector3(W * 0.5 + T * 0.5, 0.0, 0.0))
+	_portal_bar(a, Vector3(W + 2.0 * T, T, D), Vector3(0.0, H * 0.5 + T * 0.5, 0.0))
+	_portal_bar(a, Vector3(W + 2.0 * T, T, D), Vector3(0.0, -(H * 0.5 + T * 0.5), 0.0))
+
+	# glowing purple interior
+	var im := BoxMesh.new()
+	im.size = Vector3(W, H, 0.12)
+	exit_portal_mat = _tex_mat("portal", Vector3(2.0, 3.0, 1.0))
+	exit_portal_mat.albedo_color = Color(1.0, 1.0, 1.0)
+	exit_portal_mat.emission_enabled = true
+	exit_portal_mat.emission = Color(0.55, 0.12, 0.95)
+	exit_portal_mat.emission_energy_multiplier = 1.4
+	var imi := MeshInstance3D.new()
+	imi.mesh = im
+	imi.material_override = exit_portal_mat
+	a.add_child(imi)
+
+	# swirling purple particles
+	var p := CPUParticles3D.new()
+	p.name = "PortalFx"
+	p.emitting = true
+	p.amount = 34
+	p.lifetime = 1.6
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 35.0
+	p.initial_velocity_min = 0.5
+	p.initial_velocity_max = 1.7
+	p.gravity = Vector3(0, 1.4, 0)
+	p.scale_amount_min = 0.05
+	p.scale_amount_max = 0.16
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(W * 0.42, H * 0.42, 0.12)
+	p.color = Color(0.75, 0.35, 1.0)
+	a.add_child(p)
+	exit_particles = p
+
+	# floating EXIT label (reads clearly even from far away)
+	exit_label = Label3D.new()
+	exit_label.name = "ExitLabel"
+	exit_label.text = "EXIT"
+	if pixel_font:
+		exit_label.font = pixel_font
+	exit_label.font_size = 64
+	exit_label.pixel_size = 0.011
+	exit_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	exit_label.position = Vector3(0, H * 0.5 + 1.1, 0.2)
+	exit_label.modulate = Color(0.72, 0.62, 0.92)
+	exit_label.outline_size = 14
+	exit_label.no_depth_test = false
+	a.add_child(exit_label)
+
 	add_child(a)
 	exit_node = a
+	_exit_scroll = 0.0
+	set_exit_open(false)
+
+func _portal_bar(parent: Node3D, size: Vector3, offset: Vector3):
+	var bm := BoxMesh.new()
+	bm.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = bm
+	mi.material_override = _tex_mat("obsidian", Vector3(maxf(size.x, 1.0), maxf(size.y, 1.0), maxf(size.z, 1.0)))
+	mi.position = offset
+	parent.add_child(mi)
+
+func set_exit_open(open: bool):
+	exit_is_open = open
+	if exit_portal_mat:
+		exit_portal_mat.emission_energy_multiplier = 1.7 if open else 0.7
+	if exit_particles:
+		exit_particles.amount = 80 if open else 30
+		exit_particles.color = Color(0.55, 1.0, 0.7) if open else Color(0.75, 0.35, 1.0)
+	if exit_label:
+		exit_label.modulate = Color(0.45, 1.0, 0.55) if open else Color(0.72, 0.62, 0.92)
+
+func _animate_portal(delta: float):
+	if exit_portal_mat == null:
+		return
+	_exit_scroll += delta
+	exit_portal_mat.uv1_offset = Vector3(sin(_exit_scroll * 0.7) * 0.08, -_exit_scroll * 0.35, 0.0)
+	var base: float = 1.7 if exit_is_open else 0.7
+	exit_portal_mat.emission_energy_multiplier = base + sin(_exit_scroll * 3.0) * 0.15
+	if exit_label:
+		exit_label.position.y = (3.4 * 0.5 + 1.1) + sin(_exit_scroll * 1.6) * 0.08
+
+func fmt_time(t: float) -> String:
+	var m := int(t) / 60
+	var s := fmod(t, 60.0)
+	if m > 0:
+		return "%dm %04.1fs" % [m, s]
+	return "%.1fs" % s
 
 func add_player(pos: Vector3):
 	var b := CharacterBody3D.new()
@@ -1321,8 +2007,9 @@ func add_player(pos: Vector3):
 	var mi := MeshInstance3D.new()
 	mi.mesh = sm
 	var ball_mat := _tex_mat("ball", Vector3(3.0, 3.0, 3.0))
+	ball_mat.albedo_color = ball_color
 	ball_mat.emission_enabled = true
-	ball_mat.emission = Color(0.2, 0.55, 1.0)
+	ball_mat.emission = ball_color
 	ball_mat.emission_energy_multiplier = 0.7
 	mi.material_override = ball_mat
 	b.add_child(mi)
@@ -1372,6 +2059,10 @@ func clear_level():
 	player_mesh = null
 	lava = null
 	exit_node = null
+	exit_portal_mat = null
+	exit_particles = null
+	exit_label = null
+	exit_is_open = false
 	camera = null
 	moving_platforms = []
 	buttons = []
@@ -1403,6 +2094,11 @@ func clear_level():
 func load_level(num: int):
 	print("=== Loading chamber %d ===" % (num + 1))
 	clear_level()
+	# reset the live per-level statistics for the new chamber
+	lv_deaths = 0
+	lv_jumps = 0
+	lv_shifts = 0
+	_level_recorded = false
 	match num:
 		0: build_level_1()
 		1: build_level_2()

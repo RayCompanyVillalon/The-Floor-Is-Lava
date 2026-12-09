@@ -29,8 +29,27 @@ Commit hashes are included in parentheses for traceability.
   <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/> (build output in `docs/`,
   `export_presets.cfg` + a `gl_compatibility` web renderer override).
 - **Win screen** — clearing a chamber now fades in a big orange, Souls-style **"YOU WIN"**
-  title (Cinzel) with a sub-line naming the chamber; clearing the **10th** chamber shows
-  **"CONGRATULATIONS — You escaped every chamber."** and then **quits the game**.
+  title (Cinzel) with a sub-line naming the chamber and its **completion time**; clearing the
+  **10th** chamber shows the **end-of-game statistics screen**.
+- **Main menu** — a styled title screen (orange Cinzel title, pixel-font buttons) with
+  **START / STATS / CUSTOMIZATION / END**. `START` begins a new game (resetting run stats),
+  `END` quits.
+- **Player customization** — **R / G / B sliders (0–255)** with a **live colour preview**;
+  the chosen colour tints the player's ball and is **saved to disk** so it survives level
+  changes and restarts.
+- **Persistent statistics** — a **death counter** on the HUD that persists across levels and is
+  only reset on a new game, plus **total jumps** and **total shifts (dashes)**. Progress is
+  saved to `user://floor_is_lava.cfg`.
+- **Level completion timer** — each chamber times your run; the time is shown on the win screen
+  and recorded per level.
+- **End-of-game statistics screen** — after the final chamber: **overall** deaths / jumps /
+  shifts / total time, plus a **per-level table** (level, deaths, jumps, shifts, time), with
+  **PLAY AGAIN / MAIN MENU / END**.
+- **Portal-style exits** — every exit is now a **Nether-style portal**: an **obsidian frame**
+  around a **glowing purple, animated interior** with rising particles and a floating,
+  colour-changing **EXIT** label. Detection/transition behaviour is unchanged. Exits no longer
+  recolour flat — they **light up** (bright purple interior + green label) when activated, and
+  dim when locked.
 
 ### Removed
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers

@@ -42,21 +42,37 @@ godot --path . --editor   # open in the editor (F5 to run)
 | `F11` | Toggle fullscreen |
 | `Y` | Toggle the **debug menu** |
 | `P` | *(while the debug menu is open)* **skip to the next chamber** |
+| `Esc` | Go back from the **Stats** / **Customization** screens |
 
-The HUD shows your remaining jumps and whether a dash is ready.
+The HUD shows the chamber, elapsed time, buttons, **deaths**, remaining stamina and jumps.
+
+## Main menu
+
+Launching the game opens a styled **main menu**:
+
+| Option | What it does |
+|--------|--------------|
+| **START** | Begins a **new game** (resets the run's stats) at chamber 1 |
+| **STATS** | Overall **deaths / jumps / shifts / total time** plus a **per-level table** |
+| **CUSTOMIZATION** | **R / G / B sliders (0–255)** + live colour preview; tints your ball |
+| **END** | Quits the game |
+
+Your **ball colour** and your **statistics** are saved to `user://floor_is_lava.cfg`, so the
+colour persists across levels and restarts.
 
 ## How to win a chamber
 
 1. Climb the platforms to reach every **orange button** (they turn green when pressed).
-2. When all buttons in the chamber are pressed, the **yellow exit** unlocks.
-3. Touch the exit to clear the chamber.
+2. When all buttons in the chamber are pressed, the **portal exit** lights up.
+3. Touch the portal to clear the chamber — your **time** for that chamber is shown.
 
 Don't touch the **orange lava** at the bottom — it rises the whole time, and touching it
-sends you back to the start of the chamber.
+sends you back to the start of the chamber (adding to your **death count**).
 
 ## HUD
 
-Top-left shows the current level, elapsed time, buttons pressed, and remaining stamina.
+Top-left shows the current chamber, elapsed time, buttons pressed, **deaths**, stamina and
+remaining jumps.
 
 ## Chambers
 
@@ -123,12 +139,20 @@ Dying shows a souls-style **"YOU DIED"** title — large, dark-red, letter-on-bl
 in over a dimmed screen — plus a low tolling gong. The HUD hides during the death fade and
 the chamber restarts a few seconds later.
 
-## Win screen
+## Win, timer & stats screens
 
 Clearing a chamber fades in a big **orange**, souls-style **"YOU WIN"** title (Cinzel) over a
-dimmed screen, with a sub-line naming the chamber. Clearing the **10th and final** chamber shows
-**"CONGRATULATIONS — You escaped every chamber."**, then the game **closes itself out** a few
-seconds later. The HUD and controls panel hide during the win fade.
+dimmed screen, naming the chamber and showing your **completion time**. Clearing the **10th and
+final** chamber shows the **end-of-game statistics screen**: overall deaths / jumps / shifts /
+total time plus a **per-level table**, with **PLAY AGAIN / MAIN MENU / END** buttons. The HUD and
+controls panel hide during the win fade.
+
+## Portal exits
+
+Every chamber exit is a **Nether-style portal** — a dark **obsidian frame** around a **glowing
+purple interior** that swirls and flows (animated UV scroll + rising particles), with a floating
+**EXIT** label. It stays dim while locked and **lights up** (brighter interior, green label) once
+all buttons are pressed. Its trigger behaves exactly as before: touch it to clear the chamber.
 
 ## Credits & licenses
 
