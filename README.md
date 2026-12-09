@@ -1,4 +1,4 @@
-🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/)**
+🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=2)**
 
 # The Floor Is Lava
 
@@ -7,7 +7,7 @@ vertical test chambers while the lava rises beneath you.
 
 ## Play
 
-**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/>
+**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=2>
 
 Run it locally:
 
