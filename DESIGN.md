@@ -188,6 +188,8 @@ height and can be zoomed with the mouse wheel.
   recorded individually.
 - **End-of-game screen** — after the final chamber, shows overall deaths/jumps/shifts/total
   time and a per-level breakdown.
+- **Grade / rank** — the end screen shows **S+, A, B, C, D or F**, from total time and deaths
+  (20 s penalty per death). A sub-3-minute clear is always **S+**.
 - **Portal exits** — every exit is a Nether-style portal (obsidian frame, glowing animated
   interior, rising particles). Its interior is **red while locked** and turns **blue** once the
   chamber's buttons are all pressed; touching it clears the chamber exactly as before.

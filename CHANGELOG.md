@@ -45,6 +45,9 @@ Commit hashes are included in parentheses for traceability.
 - **End-of-game statistics screen** — after the final chamber: **overall** deaths / jumps /
   shifts / total time, plus a **per-level table** (level, deaths, jumps, shifts, time), with
   **PLAY AGAIN / MAIN MENU / END**.
+- **Run grade (rank)** — the final screen shows **S+ / A / B / C / D / F**, computed from the
+  total time plus a 20-second penalty per death. A **sub-3-minute** clear is always **S+**.
+  (Thresholds: A < 5:00, B < 7:00, C < 10:00, D < 15:00, else F, after penalties.)
 - **Portal-style exits** — every exit is now a **Nether-style portal**: an **obsidian frame**
   around a **glowing, animated interior** (flowing UV scroll + rising particles). The interior is
   **red while the chamber is locked** and turns **blue once every button is pressed**.

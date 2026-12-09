@@ -106,6 +106,10 @@ var game_finished: bool = false
 # ------------------------------------------------------------------ menus, stats & customization
 const SAVE_PATH: String = "user://floor_is_lava.cfg"
 
+# grading: total time (seconds) plus a penalty per death; sub-3-minute clear = S+
+const GRADE_S_PLUS_TIME: float = 180.0
+const GRADE_DEATH_PENALTY: float = 20.0
+
 # overall (run) statistics - persist across levels and restarts
 var stat_deaths: int = 0
 var stat_jumps: int = 0
@@ -134,6 +138,7 @@ var menu_root: Control = null
 var stats_root: Control = null
 var custom_root: Control = null
 var menu_first_button: Button = null
+var grade_label: Label = null
 var stats_overall_label: Label = null
 var stats_grid: GridContainer = null
 var stats_back_btn: Button = null
@@ -231,7 +236,7 @@ func _ready():
 		if _shot_menu == "stats":
 			# seed some sample rows so the stats layout is visible in screenshots
 			stat_levels.clear()
-			for i in range(9):
+			for i in range(10):
 				stat_levels.append({"num": i + 1, "name": "Chamber %d" % (i + 1), "deaths": i % 3, "jumps": 6 + i, "shifts": i, "time": 9.5 + i * 3.25})
 			stat_deaths = 7
 			stat_jumps = 61
@@ -440,10 +445,10 @@ func _process(delta: float):
 					stat_levels.clear()
 					for i in range(9):
 						stat_levels.append({"num": i + 1, "name": "Chamber %d" % (i + 1), "deaths": i % 3, "jumps": 6 + i, "shifts": i, "time": 9.5 + i * 3.25})
-					stat_deaths = 7
+					stat_deaths = 2
 					stat_jumps = 61
 					stat_shifts = 19
-					stat_total_time = 216.4
+					stat_total_time = 165.0
 			complete_level()
 			win_fade = 1.0
 			if _shot_end:
@@ -1209,6 +1214,13 @@ func refresh_stats():
 		return
 	stats_overall_label.text = "OVERALL        Deaths: %d        Jumps: %d        Shifts: %d        Total time: %s" % [
 		stat_deaths, stat_jumps, stat_shifts, fmt_time(stat_total_time)]
+	if grade_label:
+		var completed := stat_levels.size() >= total_levels
+		grade_label.visible = completed
+		if completed:
+			var g := compute_grade()
+			grade_label.text = "RANK:  %s" % g
+			grade_label.add_theme_color_override("font_color", grade_color(g))
 	for c in stats_grid.get_children():
 		stats_grid.remove_child(c)
 		c.queue_free()
@@ -1227,6 +1239,36 @@ func refresh_stats():
 			_grid_cell(str(int(row.get("jumps", 0))), Color(0.93, 0.95, 1.0), false)
 			_grid_cell(str(int(row.get("shifts", 0))), Color(0.93, 0.95, 1.0), false)
 			_grid_cell(fmt_time(float(row.get("time", 0.0))), Color(0.93, 0.95, 1.0), false)
+
+# Rank from total completion time and deaths; a sub-3-minute clear is always S+.
+func compute_grade() -> String:
+	if stat_total_time < GRADE_S_PLUS_TIME:
+		return "S+"
+	var score: float = stat_total_time + float(stat_deaths) * GRADE_DEATH_PENALTY
+	if score < 300.0:
+		return "A"
+	elif score < 420.0:
+		return "B"
+	elif score < 600.0:
+		return "C"
+	elif score < 900.0:
+		return "D"
+	return "F"
+
+func grade_color(g: String) -> Color:
+	match g:
+		"S+":
+			return Color(1.0, 0.85, 0.20)
+		"A":
+			return Color(0.40, 1.0, 0.45)
+		"B":
+			return Color(0.40, 0.80, 1.0)
+		"C":
+			return Color(0.95, 0.90, 0.40)
+		"D":
+			return Color(1.0, 0.60, 0.25)
+		_:
+			return Color(1.0, 0.30, 0.25)
 
 func _grid_cell(text: String, col: Color, header: bool):
 	var l := Label.new()
@@ -1398,6 +1440,13 @@ func build_stats_screen():
 	var title := _make_label("STATISTICS", 48, Color(1.0, 0.5, 0.08), true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
+
+	grade_label = _make_label("", 42, Color(1.0, 0.85, 0.20), true)
+	grade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	grade_label.add_theme_constant_override("outline_size", 8)
+	grade_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	grade_label.visible = false
+	vb.add_child(grade_label)
 
 	stats_overall_label = _make_label("", 20, Color(0.95, 0.93, 0.85))
 	stats_overall_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
