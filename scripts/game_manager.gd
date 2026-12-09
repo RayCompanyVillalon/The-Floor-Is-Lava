@@ -124,7 +124,6 @@ var ball_color: Color = Color(0.20, 0.55, 1.00)
 # portal exit (rebuilt each level)
 var exit_portal_mat: StandardMaterial3D = null
 var exit_particles: CPUParticles3D = null
-var exit_label: Label3D = null
 var exit_is_open: bool = false
 var _exit_scroll: float = 0.0
 
@@ -158,6 +157,7 @@ var _winshot_final: bool = false
 var _shot_menu: String = ""
 var _shot_end: bool = false
 var _shot_portal: bool = false
+var _shot_portal_open: bool = false
 
 func _ready():
 	print("=== The Floor Is Lava - v1.0 ===")
@@ -179,6 +179,11 @@ func _ready():
 		elif a == "--portalshot":
 			_shot_frames = 0
 			_shot_portal = true
+			_cli_mode = true
+		elif a == "--portalshotopen":
+			_shot_frames = 0
+			_shot_portal = true
+			_shot_portal_open = true
 			_cli_mode = true
 		elif a == "--dieshot":
 			_shot_frames = 0
@@ -422,7 +427,7 @@ func _process(delta: float):
 		if _dieshot and _shot_frames == 20:
 			kill_player("debug")
 		if _shot_portal and _shot_frames == 20 and player and exit_node:
-			set_exit_open(true)
+			set_exit_open(_shot_portal_open)
 			camera_distance = 8.0
 		if _shot_portal and _shot_frames >= 20 and player and exit_node:
 			player.position = exit_node.position + Vector3(0.0, 0.0, -3.6)
@@ -1623,20 +1628,34 @@ func _make_tex(kind: String) -> ImageTexture:
 						c = c.darkened(0.35)
 					if (y % 8) < 2 and x > 4 and x < 12:
 						c = c.darkened(0.22)
-				"portal":
-					# swirling nether-portal purple
-					var pd: float = sqrt(pow(x - 8, 2) + pow(y - 8, 2))
-					var pt: float = rng.randf()
-					if pt < 0.25:
-						c = Color(0.70, 0.30, 0.98)
-					elif pt < 0.55:
-						c = Color(0.46, 0.12, 0.88)
-					elif pt < 0.80:
-						c = Color(0.28, 0.05, 0.62)
+				"portal_red":
+					# swirling portal, locked state (red)
+					var pr: float = sqrt(pow(x - 8, 2) + pow(y - 8, 2))
+					var pcr: float = rng.randf()
+					if pcr < 0.25:
+						c = Color(0.95, 0.30, 0.18)
+					elif pcr < 0.55:
+						c = Color(0.74, 0.08, 0.05)
+					elif pcr < 0.80:
+						c = Color(0.44, 0.03, 0.02)
 					else:
-						c = Color(0.11, 0.02, 0.30)
-					if int(pd) % 3 == 0:
-						c = c.lightened(0.12)
+						c = Color(0.18, 0.01, 0.01)
+					if int(pr) % 3 == 0:
+						c = c.lightened(0.14)
+				"portal_blue":
+					# swirling portal, open state (blue)
+					var pb: float = sqrt(pow(x - 8, 2) + pow(y - 8, 2))
+					var pcb: float = rng.randf()
+					if pcb < 0.25:
+						c = Color(0.45, 0.78, 1.0)
+					elif pcb < 0.55:
+						c = Color(0.16, 0.46, 0.96)
+					elif pcb < 0.80:
+						c = Color(0.06, 0.22, 0.68)
+					else:
+						c = Color(0.02, 0.06, 0.30)
+					if int(pb) % 3 == 0:
+						c = c.lightened(0.14)
 				"ball":
 					# neutral / light so the player's chosen colour tints cleanly
 					c = Color(0.94, 0.96, 1.0)
@@ -1883,7 +1902,7 @@ func add_button(name: String, pos: Vector3):
 	buttons.append(a)
 
 func add_exit(name: String, pos: Vector3):
-	# Minecraft / Nether-style portal exit (obsidian frame + glowing purple interior)
+	# Minecraft / Nether-style portal exit (obsidian frame + glowing interior)
 	var a := Area3D.new()
 	a.name = name
 	a.position = pos
@@ -1904,20 +1923,20 @@ func add_exit(name: String, pos: Vector3):
 	_portal_bar(a, Vector3(W + 2.0 * T, T, D), Vector3(0.0, H * 0.5 + T * 0.5, 0.0))
 	_portal_bar(a, Vector3(W + 2.0 * T, T, D), Vector3(0.0, -(H * 0.5 + T * 0.5), 0.0))
 
-	# glowing purple interior
+	# glowing portal interior (red while locked, blue once the buttons are pressed)
 	var im := BoxMesh.new()
 	im.size = Vector3(W, H, 0.12)
-	exit_portal_mat = _tex_mat("portal", Vector3(2.0, 3.0, 1.0))
+	exit_portal_mat = _tex_mat("portal_red", Vector3(2.0, 3.0, 1.0))
 	exit_portal_mat.albedo_color = Color(1.0, 1.0, 1.0)
 	exit_portal_mat.emission_enabled = true
-	exit_portal_mat.emission = Color(0.55, 0.12, 0.95)
-	exit_portal_mat.emission_energy_multiplier = 1.4
+	exit_portal_mat.emission = Color(0.90, 0.14, 0.06)
+	exit_portal_mat.emission_energy_multiplier = 1.0
 	var imi := MeshInstance3D.new()
 	imi.mesh = im
 	imi.material_override = exit_portal_mat
 	a.add_child(imi)
 
-	# swirling purple particles
+	# swirling particles (colour follows the portal state)
 	var p := CPUParticles3D.new()
 	p.name = "PortalFx"
 	p.emitting = true
@@ -1932,24 +1951,9 @@ func add_exit(name: String, pos: Vector3):
 	p.scale_amount_max = 0.16
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.emission_box_extents = Vector3(W * 0.42, H * 0.42, 0.12)
-	p.color = Color(0.75, 0.35, 1.0)
+	p.color = Color(1.0, 0.30, 0.18)
 	a.add_child(p)
 	exit_particles = p
-
-	# floating EXIT label (reads clearly even from far away)
-	exit_label = Label3D.new()
-	exit_label.name = "ExitLabel"
-	exit_label.text = "EXIT"
-	if pixel_font:
-		exit_label.font = pixel_font
-	exit_label.font_size = 64
-	exit_label.pixel_size = 0.011
-	exit_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	exit_label.position = Vector3(0, H * 0.5 + 1.1, 0.2)
-	exit_label.modulate = Color(0.72, 0.62, 0.92)
-	exit_label.outline_size = 14
-	exit_label.no_depth_test = false
-	a.add_child(exit_label)
 
 	add_child(a)
 	exit_node = a
@@ -1968,22 +1972,21 @@ func _portal_bar(parent: Node3D, size: Vector3, offset: Vector3):
 func set_exit_open(open: bool):
 	exit_is_open = open
 	if exit_portal_mat:
-		exit_portal_mat.emission_energy_multiplier = 1.7 if open else 0.7
+		# red while locked, blue once every button is pressed
+		exit_portal_mat.albedo_texture = _make_tex("portal_blue" if open else "portal_red")
+		exit_portal_mat.emission = Color(0.16, 0.50, 1.0) if open else Color(0.90, 0.14, 0.06)
+		exit_portal_mat.emission_energy_multiplier = 1.7 if open else 1.0
 	if exit_particles:
-		exit_particles.amount = 80 if open else 30
-		exit_particles.color = Color(0.55, 1.0, 0.7) if open else Color(0.75, 0.35, 1.0)
-	if exit_label:
-		exit_label.modulate = Color(0.45, 1.0, 0.55) if open else Color(0.72, 0.62, 0.92)
+		exit_particles.amount = 70 if open else 34
+		exit_particles.color = Color(0.35, 0.68, 1.0) if open else Color(1.0, 0.30, 0.18)
 
 func _animate_portal(delta: float):
 	if exit_portal_mat == null:
 		return
 	_exit_scroll += delta
 	exit_portal_mat.uv1_offset = Vector3(sin(_exit_scroll * 0.7) * 0.08, -_exit_scroll * 0.35, 0.0)
-	var base: float = 1.7 if exit_is_open else 0.7
+	var base: float = 1.7 if exit_is_open else 1.0
 	exit_portal_mat.emission_energy_multiplier = base + sin(_exit_scroll * 3.0) * 0.15
-	if exit_label:
-		exit_label.position.y = (3.4 * 0.5 + 1.1) + sin(_exit_scroll * 1.6) * 0.08
 
 func fmt_time(t: float) -> String:
 	var m := int(t) / 60
@@ -2061,7 +2064,6 @@ func clear_level():
 	exit_node = null
 	exit_portal_mat = null
 	exit_particles = null
-	exit_label = null
 	exit_is_open = false
 	camera = null
 	moving_platforms = []

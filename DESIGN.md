@@ -189,9 +189,8 @@ height and can be zoomed with the mouse wheel.
 - **End-of-game screen** — after the final chamber, shows overall deaths/jumps/shifts/total
   time and a per-level breakdown.
 - **Portal exits** — every exit is a Nether-style portal (obsidian frame, glowing animated
-  purple interior, rising particles, floating EXIT label). It dims while locked and lights up
-  (green label) once the chamber's buttons are pressed; touching it clears the chamber exactly
-  as before.
+  interior, rising particles). Its interior is **red while locked** and turns **blue** once the
+  chamber's buttons are all pressed; touching it clears the chamber exactly as before.
 
 ---
 

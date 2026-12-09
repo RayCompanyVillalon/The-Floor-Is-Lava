@@ -150,9 +150,9 @@ controls panel hide during the win fade.
 ## Portal exits
 
 Every chamber exit is a **Nether-style portal** — a dark **obsidian frame** around a **glowing
-purple interior** that swirls and flows (animated UV scroll + rising particles), with a floating
-**EXIT** label. It stays dim while locked and **lights up** (brighter interior, green label) once
-all buttons are pressed. Its trigger behaves exactly as before: touch it to clear the chamber.
+interior** that swirls and flows (animated UV scroll + rising particles). The interior is **red
+while the chamber is locked** and turns **blue once all buttons are pressed**. Its trigger behaves
+exactly as before: touch it to clear the chamber.
 
 ## Credits & licenses
 

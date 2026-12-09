@@ -46,10 +46,9 @@ Commit hashes are included in parentheses for traceability.
   shifts / total time, plus a **per-level table** (level, deaths, jumps, shifts, time), with
   **PLAY AGAIN / MAIN MENU / END**.
 - **Portal-style exits** — every exit is now a **Nether-style portal**: an **obsidian frame**
-  around a **glowing purple, animated interior** with rising particles and a floating,
-  colour-changing **EXIT** label. Detection/transition behaviour is unchanged. Exits no longer
-  recolour flat — they **light up** (bright purple interior + green label) when activated, and
-  dim when locked.
+  around a **glowing, animated interior** (flowing UV scroll + rising particles). The interior is
+  **red while the chamber is locked** and turns **blue once every button is pressed**.
+  Detection/transition behaviour is unchanged.
 
 ### Removed
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers
