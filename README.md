@@ -1,4 +1,4 @@
-🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=4)**
+🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=5)**
 
 # The Floor Is Lava
 
@@ -7,7 +7,7 @@ vertical test chambers while the lava rises beneath you.
 
 ## Play
 
-**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=4>
+**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=5>
 
 Run it locally:
 
@@ -149,7 +149,8 @@ controls panel hide during the win fade.
 
 The final screen also shows a **rank** — **S+, A, B, C, D or F** — calculated from your total time
 and death count (each death adds a 20-second penalty). Finish the entire game in **under 3:00**
-and you earn **S+**.
+and you earn **S+**. Time thresholds after the penalty: **A < 4:00**, **B < 5:00**, **C < 6:00**,
+**D < 7:00**, otherwise **F**.
 
 ## Portal exits
 

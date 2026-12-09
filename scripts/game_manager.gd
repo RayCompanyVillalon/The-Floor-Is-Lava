@@ -1245,13 +1245,13 @@ func compute_grade() -> String:
 	if stat_total_time < GRADE_S_PLUS_TIME:
 		return "S+"
 	var score: float = stat_total_time + float(stat_deaths) * GRADE_DEATH_PENALTY
-	if score < 300.0:
+	if score < 240.0:
 		return "A"
-	elif score < 420.0:
+	elif score < 300.0:
 		return "B"
-	elif score < 600.0:
+	elif score < 360.0:
 		return "C"
-	elif score < 900.0:
+	elif score < 420.0:
 		return "D"
 	return "F"
 
