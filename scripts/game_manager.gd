@@ -125,6 +125,9 @@ var _level_recorded: bool = false
 
 # player customization
 var ball_color: Color = Color(0.20, 0.55, 1.00)
+const USER_TEX_PATH: String = "user://ball_texture.png"
+var ball_texture: ImageTexture = null
+var ball_tex_glow: Color = Color(1.0, 1.0, 1.0)
 
 # portal exit (rebuilt each level)
 var exit_portal_mat: StandardMaterial3D = null
@@ -146,9 +149,12 @@ var stats_again_btn: Button = null
 var stats_menu_btn: Button = null
 var stats_quit_btn: Button = null
 var _stats_is_end: bool = false
-var custom_preview: ColorRect = null
+var custom_preview: TextureRect = null
 var custom_sliders: Dictionary = {}
 var custom_value_labels: Dictionary = {}
+var texture_label: Label = null
+var png_dialog: FileDialog = null
+var _web_png_callback = null
 
 var _cli_mode: bool = false
 var _no_save: bool = false
@@ -164,6 +170,7 @@ var _shot_menu: String = ""
 var _shot_end: bool = false
 var _shot_portal: bool = false
 var _shot_portal_open: bool = false
+var _shot_png: String = ""
 
 func _ready():
 	print("=== The Floor Is Lava - v1.0 ===")
@@ -219,6 +226,9 @@ func _ready():
 		elif a == "--shotcustom":
 			_shot_frames = 0
 			_shot_menu = "custom"
+		elif a.begins_with("--pngshot="):
+			_shot_frames = 0
+			_shot_png = a.substr(10)
 	if args.has("--selftest") or args.has("--endtest") or args.has("--debug-physics"):
 		_cli_mode = true
 	if args.has("--selftest") or args.has("--endtest"):
@@ -245,6 +255,15 @@ func _ready():
 			show_stats_screen(false)
 		elif _shot_menu == "custom":
 			show_customization()
+	if _shot_png != "":
+		var pimg := Image.new()
+		if pimg.load(_shot_png) == OK:
+			ball_texture = ImageTexture.create_from_image(pimg)
+			ball_tex_glow = _average_color(pimg)
+			if player_mesh:
+				apply_ball_color()
+			_update_ball_preview()
+			_update_texture_label()
 	if args.has("--selftest"):
 		_run_selftest()
 	if args.has("--endtest"):
@@ -1085,25 +1104,37 @@ func advance_level():
 
 func load_save():
 	ball_color = Color(0.20, 0.55, 1.00)
+	ball_texture = null
+	ball_tex_glow = Color(1.0, 1.0, 1.0)
 	stat_deaths = 0
 	stat_jumps = 0
 	stat_shifts = 0
 	stat_total_time = 0.0
 	stat_levels = []
 	var cf := ConfigFile.new()
-	if cf.load(SAVE_PATH) != OK:
+	if cf.load(SAVE_PATH) == OK:
+		ball_color = Color(
+			cf.get_value("player", "r", ball_color.r),
+			cf.get_value("player", "g", ball_color.g),
+			cf.get_value("player", "b", ball_color.b))
+		stat_deaths = int(cf.get_value("stats", "deaths", 0))
+		stat_jumps = int(cf.get_value("stats", "jumps", 0))
+		stat_shifts = int(cf.get_value("stats", "shifts", 0))
+		stat_total_time = float(cf.get_value("stats", "total_time", 0.0))
+		var lv = cf.get_value("stats", "levels", [])
+		if lv is Array:
+			stat_levels = lv
+	_load_ball_texture()
+
+func _load_ball_texture():
+	ball_texture = null
+	if not FileAccess.file_exists(USER_TEX_PATH):
 		return
-	ball_color = Color(
-		cf.get_value("player", "r", ball_color.r),
-		cf.get_value("player", "g", ball_color.g),
-		cf.get_value("player", "b", ball_color.b))
-	stat_deaths = int(cf.get_value("stats", "deaths", 0))
-	stat_jumps = int(cf.get_value("stats", "jumps", 0))
-	stat_shifts = int(cf.get_value("stats", "shifts", 0))
-	stat_total_time = float(cf.get_value("stats", "total_time", 0.0))
-	var lv = cf.get_value("stats", "levels", [])
-	if lv is Array:
-		stat_levels = lv
+	var img := Image.new()
+	if img.load(USER_TEX_PATH) != OK:
+		return
+	ball_texture = ImageTexture.create_from_image(img)
+	ball_tex_glow = _average_color(img)
 
 func save_game():
 	if _no_save:
@@ -1121,9 +1152,43 @@ func save_game():
 
 func apply_ball_color():
 	if player_mesh and player_mesh.material_override is StandardMaterial3D:
-		var m: StandardMaterial3D = player_mesh.material_override
+		_apply_ball_material(player_mesh.material_override)
+
+func _make_ball_mat() -> StandardMaterial3D:
+	var m := _tex_mat("ball", Vector3(3.0, 3.0, 3.0))
+	m.emission_enabled = true
+	return m
+
+func _apply_ball_material(m: StandardMaterial3D):
+	if ball_texture:
+		# wrap the user's PNG around the sphere (SphereMesh UVs are equirectangular)
+		m.albedo_texture = ball_texture
+		m.albedo_color = Color.WHITE
+		m.emission = ball_tex_glow
+		m.emission_enabled = true
+		m.emission_energy_multiplier = 0.45
+	else:
+		m.albedo_texture = _make_tex("ball")
 		m.albedo_color = ball_color
 		m.emission = ball_color
+		m.emission_enabled = true
+		m.emission_energy_multiplier = 0.7
+
+func _average_color(img: Image) -> Color:
+	var w := img.get_width()
+	var h := img.get_height()
+	if w <= 0 or h <= 0:
+		return Color(1.0, 1.0, 1.0)
+	var step := maxi(1, int(float(w) / 24.0))
+	var total := Color(0.0, 0.0, 0.0, 0.0)
+	var count := 0
+	for y in range(0, h, step):
+		for x in range(0, w, step):
+			total += img.get_pixel(x, y)
+			count += 1
+	if count == 0:
+		return Color(1.0, 1.0, 1.0)
+	return Color(total.r / count, total.g / count, total.b / count)
 
 func reset_run_stats():
 	stat_deaths = 0
@@ -1290,8 +1355,8 @@ func _sync_custom_widgets():
 			custom_sliders[which].set_value_no_signal(val)
 		if custom_value_labels.has(which):
 			custom_value_labels[which].text = str(val)
-	if custom_preview:
-		custom_preview.color = ball_color
+	_update_ball_preview()
+	_update_texture_label()
 
 func _on_color_changed(value: float, which: String):
 	var r := ball_color.r
@@ -1302,12 +1367,116 @@ func _on_color_changed(value: float, which: String):
 		"g": g = value / 255.0
 		"b": b = value / 255.0
 	ball_color = Color(r, g, b)
-	if custom_preview:
-		custom_preview.color = ball_color
+	_update_ball_preview()
 	if custom_value_labels.has(which):
 		custom_value_labels[which].text = str(int(round(value)))
 	apply_ball_color()
 	save_game()
+
+# ---- ball PNG texture
+
+func _solid_tex(c: Color) -> ImageTexture:
+	var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	img.fill(c)
+	return ImageTexture.create_from_image(img)
+
+func _update_ball_preview():
+	if custom_preview == null:
+		return
+	if ball_texture:
+		custom_preview.texture = ball_texture
+	else:
+		custom_preview.texture = _solid_tex(ball_color)
+
+func _update_texture_label():
+	if texture_label == null:
+		return
+	if ball_texture:
+		texture_label.text = "Custom PNG applied (wraps around the ball)"
+		texture_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
+	else:
+		texture_label.text = "No custom texture - using the RGB colour"
+		texture_label.add_theme_color_override("font_color", Color(0.7, 0.72, 0.8))
+
+func _open_png_picker():
+	if OS.has_feature("web"):
+		_open_web_png_picker()
+	elif png_dialog:
+		png_dialog.popup_centered_ratio(0.7)
+
+func _on_png_selected(path: String):
+	var img := Image.new()
+	if img.load(path) != OK:
+		return
+	_set_ball_from_image(img)
+
+func _set_ball_from_image(img: Image):
+	if img == null or img.get_width() == 0 or img.get_height() == 0:
+		return
+	ball_texture = ImageTexture.create_from_image(img)
+	ball_tex_glow = _average_color(img)
+	if not _no_save:
+		img.save_png(USER_TEX_PATH)
+	apply_ball_color()
+	_update_ball_preview()
+	_update_texture_label()
+	save_game()
+
+func _clear_ball_texture():
+	ball_texture = null
+	ball_tex_glow = Color(1.0, 1.0, 1.0)
+	if not _no_save and FileAccess.file_exists(USER_TEX_PATH):
+		DirAccess.remove_absolute(USER_TEX_PATH)
+	apply_ball_color()
+	_update_ball_preview()
+	_update_texture_label()
+	save_game()
+
+# Web build: use a hidden HTML <input type=file> so the player can pick a PNG from disk.
+func _open_web_png_picker():
+	if not Engine.has_singleton("JavaScriptBridge"):
+		return
+	var jb := Engine.get_singleton("JavaScriptBridge")
+	var cb = jb.create_callback(_on_web_png_callback)
+	_web_png_callback = cb
+	var window = jb.get_interface("window")
+	window.godotPngSelected = cb
+	jb.eval("""
+(function () {
+  var id = 'godot_png_input';
+  var input = document.getElementById(id);
+  if (!input) {
+    input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/png';
+    input.id = id;
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      if (!f) { return; }
+      var reader = new FileReader();
+      reader.onload = function (e) { window.godotPngSelected(e.target.result); };
+      reader.readAsDataURL(f);
+      input.value = '';
+    });
+  }
+  input.click();
+})();
+""")
+
+func _on_web_png_callback(args):
+	if args.size() < 1:
+		return
+	var data_url: String = str(args[0])
+	var comma := data_url.find(",")
+	if comma < 0:
+		return
+	var bytes := Marshalls.base64_to_raw(data_url.substr(comma + 1))
+	var img := Image.new()
+	if img.load_png_from_buffer(bytes) != OK:
+		return
+	_set_ball_from_image(img)
 
 # ---- menu widgets
 
@@ -1507,7 +1676,7 @@ func build_customization_screen():
 	custom_root.add_child(center)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 18)
+	vb.add_theme_constant_override("separation", 14)
 	center.add_child(vb)
 
 	var title := _make_label("CUSTOMIZATION", 56, Color(1.0, 0.5, 0.08), true)
@@ -1523,9 +1692,11 @@ func build_customization_screen():
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", _menu_stylebox(Color(0.08, 0.08, 0.11, 1.0), Color(1, 1, 1, 0.22)))
 	pv_center.add_child(frame)
-	custom_preview = ColorRect.new()
-	custom_preview.custom_minimum_size = Vector2(180, 180)
-	custom_preview.color = ball_color
+	custom_preview = TextureRect.new()
+	custom_preview.custom_minimum_size = Vector2(160, 160)
+	custom_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	custom_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	custom_preview.texture = _solid_tex(ball_color)
 	frame.add_child(custom_preview)
 
 	for spec in [["r", "RED"], ["g", "GREEN"], ["b", "BLUE"]]:
@@ -1550,6 +1721,40 @@ func build_customization_screen():
 		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		hb.add_child(vl)
 		custom_value_labels[which] = vl
+
+	# ---- custom PNG texture for the ball ----
+	var tex_title := _make_label("BALL TEXTURE (PNG)", 18, Color(0.75, 0.78, 0.9))
+	tex_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(tex_title)
+
+	var tex_row := HBoxContainer.new()
+	tex_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	tex_row.add_theme_constant_override("separation", 12)
+	vb.add_child(tex_row)
+
+	var choose_btn := _style_button("CHOOSE PNG...")
+	choose_btn.custom_minimum_size = Vector2(250, 50)
+	choose_btn.add_theme_font_size_override("font_size", 18)
+	choose_btn.pressed.connect(_open_png_picker)
+	tex_row.add_child(choose_btn)
+
+	var clear_btn := _style_button("CLEAR")
+	clear_btn.custom_minimum_size = Vector2(150, 50)
+	clear_btn.add_theme_font_size_override("font_size", 18)
+	clear_btn.pressed.connect(_clear_ball_texture)
+	tex_row.add_child(clear_btn)
+
+	texture_label = _make_label("", 16, Color(0.7, 0.72, 0.8))
+	texture_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(texture_label)
+
+	png_dialog = FileDialog.new()
+	png_dialog.title = "Choose a PNG for your ball"
+	png_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	png_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	png_dialog.filters = PackedStringArray(["*.png ; PNG Images"])
+	png_dialog.file_selected.connect(_on_png_selected)
+	ui_layer.add_child(png_dialog)
 
 	var bc := CenterContainer.new()
 	vb.add_child(bc)
@@ -2085,11 +2290,8 @@ func add_player(pos: Vector3):
 	sm.height = 1.0
 	var mi := MeshInstance3D.new()
 	mi.mesh = sm
-	var ball_mat := _tex_mat("ball", Vector3(3.0, 3.0, 3.0))
-	ball_mat.albedo_color = ball_color
-	ball_mat.emission_enabled = true
-	ball_mat.emission = ball_color
-	ball_mat.emission_energy_multiplier = 0.7
+	var ball_mat := _make_ball_mat()
+	_apply_ball_material(ball_mat)
 	mi.material_override = ball_mat
 	b.add_child(mi)
 	b.floor_max_angle = deg_to_rad(50)
@@ -2182,13 +2384,13 @@ func load_level(num: int):
 		0: build_level_1()
 		1: build_level_2()
 		2: build_level_3()
-		3: build_level_4()
-		4: build_level_5()
+		3: build_level_9()    # position 4 is now "The Citadel" (was level 9)
+		4: build_level_10()   # position 5 is now "Sky Islands" (was level 10)
 		5: build_level_6()
 		6: build_level_7()
 		7: build_level_8()
-		8: build_level_9()
-		9: build_level_10()
+		8: build_level_4()    # position 9 is now "Spiral Tower" (was level 4)
+		9: build_level_5()    # position 10 is now "Grid Maze" (was level 5)
 		_: build_level_1()
 	current_state = GameState.PLAYING
 

@@ -37,6 +37,10 @@ Commit hashes are included in parentheses for traceability.
 - **Player customization** — **R / G / B sliders (0–255)** with a **live colour preview**;
   the chosen colour tints the player's ball and is **saved to disk** so it survives level
   changes and restarts.
+- **Custom PNG ball textures** — from CUSTOMIZATION you can load a **PNG** and it is wrapped
+  around the sphere (equirectangular UVs). It is copied to `user://ball_texture.png` and
+  persists across levels/restarts; a **CLEAR** button reverts to the RGB colour. Desktop uses a
+  native file picker, and the web build uses a browser file picker.
 - **Persistent statistics** — a **death counter** on the HUD that persists across levels and is
   only reset on a new game, plus **total jumps** and **total shifts (dashes)**. Progress is
   saved to `user://floor_is_lava.cfg`.
@@ -67,6 +71,9 @@ Commit hashes are included in parentheses for traceability.
   which hid the issue). Detection/trigger position is unchanged.
 
 ### Changed
+- **Chamber order swapped** — chambers **5 ↔ 10** and **4 ↔ 9**. The new order is:
+  1 Switchback, 2 Twin Columns, 3 Crossroads, **4 The Citadel**, **5 Sky Islands**, 6 The Ladder,
+  7 The Pit, 8 Catwalks, **9 Spiral Tower**, **10 Grid Maze**.
 - **Chambers 9 & 10 retuned and re-themed** — buttons now sit *on top* of the blocks (they
   were hidden inside the thick islands), lava slowed, fewer cannons/buttons. Chamber 9 uses
   Fortnite **brick/wood/metal**, chamber 10 uses Minecraft **grass-over-dirt** islands.

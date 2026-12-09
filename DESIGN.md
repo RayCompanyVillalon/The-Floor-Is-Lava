@@ -134,11 +134,11 @@ Twin-column zig-zag (~14 × 14 floor, ~20 m tall): two towers that weave in dept
 **Level 3 - The Challenge:**
 Expansive multi-lane maze (~20 × 20 floor, ~23 m tall): three interwoven lanes with side routes, dead ends and two climbable nooks leading to buttons, 4 buttons, 3 moving platforms, and lava (0.75 m/s). Tests all skills.
 
-**Level 4 - Spiral Tower:**
-Spiral tower (~16 × 16 floor, ~31 m tall): a tall rotational climb around a central axis with ice, three bounce pads, four cannons, 6 buttons, 2 moving platforms, and lava (1.1 m/s). Introduces bounce pads, ice floors, and cannons.
+**Level 4 - The Citadel:**
+Stepped brick/wood/metal keep (~30 × 30 floor, ~29 m tall): a stepped keep you climb tier by tier, ringed by wood corner towers, with ramps up the faces. 3 buttons, cannons, a bounce pad and a central elevator. Blocky, Fortnite-build-battle geometry.
 
-**Level 5 - Grid Maze:**
-Open grid weave (~20 × 20 floor, ~23 m tall): a checkerboard of platforms forming a wide 3D maze with the most route choices, ice, three bounce pads, three cannons, 5 buttons, 3 moving platforms, and lava (0.95 m/s).
+**Level 5 - Sky Islands:**
+Chunky grass islands (~34 × 34 floor, ~32 m tall): thick, grass-topped floating islands at mixed heights over the lava, plus stone pillars, wooden ramps, an ice island and moving platforms ferrying you between them. 3 buttons, cannons and bounce pads. A Minecraft-style floating world — the most open, non-linear chamber.
 
 **Level 6 - The Ladder:**
 Switchback ladder (~14 × 14 floor, ~20 m tall): two columns weave upward with ice patches, three bounce pads, two cannons, 4 buttons, 2 moving platforms, and lava (0.85 m/s). The final chamber of the first block.
@@ -149,11 +149,11 @@ Ring climb (~24 × 24 floor, ~28 m tall): a ring of platforms spiralling up arou
 **Level 8 - Catwalks:**
 Precision beams (~28 × 20 floor, ~21 m tall): four corner towers connected by long, thin catwalk beams at rising heights, plus a central elevator. 4 buttons (one on each beam), two cannons, lava (1.25 m/s). Tests balance and nerve.
 
-**Level 9 - The Citadel:**
-Stepped stone keep (~30 × 30 floor, ~29 m tall): a ten-tier ziggurat (alternating stone and wood) that you climb tier by tier, ringed by four tall wood corner towers, with ramps up the faces for style. 4 buttons, three cannons, a bounce pad and a central elevator, lava (1.35 m/s). Blocky, Fortnite-build-battle geometry.
+**Level 9 - Spiral Tower:**
+Spiral tower (~16 × 16 floor, ~31 m tall): a tall rotational climb around a central axis with ice, bounce pads and cannons, 6 buttons, 2 moving platforms. Introduces bounce pads, ice floors, and cannons.
 
-**Level 10 - Sky Islands:**
-Chunky grass islands (~34 × 34 floor, ~32 m tall): ten thick, grass-topped floating islands at mixed heights over the lava, plus stone pillars, wooden ramps, an ice island and three moving platforms ferrying you between them. 4 buttons, three cannons, two bounce pads, lava (1.5 m/s). A Minecraft-style floating world — the most open, non-linear chamber.
+**Level 10 - Grid Maze:**
+Open grid weave (~20 × 20 floor, ~23 m tall): a checkerboard of platforms forming a wide 3D maze with the most route choices, ice, bounce pads, cannons, 5 buttons, 3 moving platforms.
 
 ---
 
@@ -182,7 +182,8 @@ height and can be zoomed with the mouse wheel.
 - **Main menu** (shown on launch) — **START / STATS / CUSTOMIZATION / END**, styled to match
   the game (orange Cinzel title, pixel-font buttons).
 - **Customization** — R/G/B sliders (0–255) with a live preview; the chosen colour tints the
-  player's ball and is persisted to `user://floor_is_lava.cfg`.
+  player's ball and is persisted to `user://floor_is_lava.cfg`. You can also load a **PNG** that
+  is wrapped around the ball (saved to `user://ball_texture.png`; CLEAR reverts to the colour).
 - **Statistics** — a persistent **death counter** on the HUD (reset only on a new game),
   plus **total jumps** and **total shifts (dashes)**. Each chamber's completion **time** is
   recorded individually.

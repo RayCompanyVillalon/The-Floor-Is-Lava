@@ -1,4 +1,4 @@
-🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=5)**
+🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=6)**
 
 # The Floor Is Lava
 
@@ -7,7 +7,7 @@ vertical test chambers while the lava rises beneath you.
 
 ## Play
 
-**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=5>
+**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=6>
 
 Run it locally:
 
@@ -54,11 +54,11 @@ Launching the game opens a styled **main menu**:
 |--------|--------------|
 | **START** | Begins a **new game** (resets the run's stats) at chamber 1 |
 | **STATS** | Overall **deaths / jumps / shifts / total time** plus a **per-level table** |
-| **CUSTOMIZATION** | **R / G / B sliders (0–255)** + live colour preview; tints your ball |
+| **CUSTOMIZATION** | **R / G / B sliders (0–255)** + live colour preview, or apply a **PNG texture** wrapped around the ball |
 | **END** | Quits the game |
 
-Your **ball colour** and your **statistics** are saved to `user://floor_is_lava.cfg`, so the
-colour persists across levels and restarts.
+Your **ball colour**, **PNG texture** and **statistics** are saved to `user://floor_is_lava.cfg`
+(plus `user://ball_texture.png`), so they persist across levels and restarts.
 
 ## How to win a chamber
 
@@ -86,13 +86,13 @@ chamber and you can zoom with the mouse wheel.
 | 1 | Switchback | Tight twin-column switchback + a climb perch | 3 | 1 | ~13 m |
 | 2 | Twin Columns | Zig-zag towers, alcove + climb nook | 3 | 2 | ~20 m |
 | 3 | Crossroads | Multi-lane maze — interwoven lanes, side routes, two climb nooks | 4 | 3 | ~23 m |
-| 4 | Spiral Tower | Tall rotational climb, cannons and bounce pads | 6 | 2 | ~31 m |
-| 5 | Grid Maze | Checkerboard maze in 3D, the widest routes | 5 | 3 | ~23 m |
+| 4 | The Citadel | Fortnite-style brick/wood/metal stepped keep with ramps | 3 | 1 | ~29 m |
+| 5 | Sky Islands | Minecraft-style grass-over-dirt islands floating over the lava | 3 | 2 | ~32 m |
 | 6 | The Ladder | Switchback ladder — two columns to weave up, ice, cannons | 4 | 2 | ~20 m |
 | 7 | The Pit | Ring climb around a central void | 4 | 1 | ~28 m |
 | 8 | Catwalks | Thin beams strung between four towers | 4 | 1 | ~21 m |
-| 9 | The Citadel | Fortnite-style brick/wood/metal stepped keep with ramps | 3 | 1 | ~29 m |
-| 10 | Sky Islands | Minecraft-style grass-over-dirt islands floating over the lava | 3 | 2 | ~32 m |
+| 9 | Spiral Tower | Tall rotational climb, cannons and bounce pads | 6 | 2 | ~31 m |
+| 10 | Grid Maze | Checkerboard maze in 3D, the widest routes | 5 | 3 | ~23 m |
 
 ## Hazards & mechanics
 
