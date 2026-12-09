@@ -1,4 +1,4 @@
-🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=6)**
+🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=7)**
 
 # The Floor Is Lava
 
@@ -7,7 +7,7 @@ vertical test chambers while the lava rises beneath you.
 
 ## Play
 
-**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=6>
+**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=7>
 
 Run it locally:
 
@@ -42,7 +42,7 @@ godot --path . --editor   # open in the editor (F5 to run)
 | `F11` | Toggle fullscreen |
 | `Y` | Toggle the **debug menu** |
 | `P` | *(while the debug menu is open)* **skip to the next chamber** |
-| `Esc` | Go back from the **Stats** / **Customization** screens |
+| `Esc` | Go back from the **Stats** / **Customization** / **Credits** screens |
 
 The HUD shows the chamber, elapsed time, buttons, **deaths**, remaining stamina and jumps.
 
@@ -55,10 +55,17 @@ Launching the game opens a styled **main menu**:
 | **START** | Begins a **new game** (resets the run's stats) at chamber 1 |
 | **STATS** | Overall **deaths / jumps / shifts / total time** plus a **per-level table** |
 | **CUSTOMIZATION** | **R / G / B sliders (0–255)** + live colour preview, or apply a **PNG texture** wrapped around the ball |
+| **CREDITS** | A ~2-minute cinematic scrolling credits sequence |
 | **END** | Quits the game |
 
 Your **ball colour**, **PNG texture** and **statistics** are saved to `user://floor_is_lava.cfg`
 (plus `user://ball_texture.png`), so they persist across levels and restarts.
+
+The **CREDITS** screen scrolls for about **2 minutes** and lists the team:
+
+- **Blake** — Texture & Visual Development
+- **Tharuk** — Secondary Lead Development
+- **Raymond** — Main Development
 
 ## How to win a chamber
 

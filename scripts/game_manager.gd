@@ -11,7 +11,7 @@ extends Node3D
 
 # ------------------------------------------------------------------ state
 
-enum GameState { PLAYING, LEVEL_COMPLETE, GAME_OVER, MENU, STATS, CUSTOMIZATION }
+enum GameState { PLAYING, LEVEL_COMPLETE, GAME_OVER, MENU, STATS, CUSTOMIZATION, CREDITS }
 
 var current_state: int = GameState.PLAYING
 var current_level: int = 0
@@ -140,6 +140,12 @@ var ui_layer: CanvasLayer = null
 var menu_root: Control = null
 var stats_root: Control = null
 var custom_root: Control = null
+var credits_root: Control = null
+var credits_clip: Control = null
+var credits_vbox: VBoxContainer = null
+var _credits_started: bool = false
+var _credits_speed: float = 0.0
+var _credits_time: float = 0.0
 var menu_first_button: Button = null
 var grade_label: Label = null
 var stats_overall_label: Label = null
@@ -171,6 +177,7 @@ var _shot_end: bool = false
 var _shot_portal: bool = false
 var _shot_portal_open: bool = false
 var _shot_png: String = ""
+var _credits_at: float = -1.0
 
 func _ready():
 	print("=== The Floor Is Lava - v1.0 ===")
@@ -229,6 +236,11 @@ func _ready():
 		elif a.begins_with("--pngshot="):
 			_shot_frames = 0
 			_shot_png = a.substr(10)
+		elif a.begins_with("--creditsat="):
+			_credits_at = float(a.substr(12))
+		elif a == "--shotcredits":
+			_shot_frames = 0
+			_shot_menu = "credits"
 	if args.has("--selftest") or args.has("--endtest") or args.has("--debug-physics"):
 		_cli_mode = true
 	if args.has("--selftest") or args.has("--endtest"):
@@ -255,6 +267,8 @@ func _ready():
 			show_stats_screen(false)
 		elif _shot_menu == "custom":
 			show_customization()
+		elif _shot_menu == "credits":
+			show_credits()
 	if _shot_png != "":
 		var pimg := Image.new()
 		if pimg.load(_shot_png) == OK:
@@ -440,12 +454,15 @@ func setup_ui():
 	build_main_menu()
 	build_stats_screen()
 	build_customization_screen()
+	build_credits_screen()
 
 # ------------------------------------------------------------------ loop
 
 func _process(delta: float):
 	update_hud()
 	_animate_portal(delta)
+	if current_state == GameState.CREDITS:
+		_update_credits(delta)
 	# optional screenshot mode: run with  -- --shot
 	if _shot_frames >= 0:
 		_shot_frames += 1
@@ -532,7 +549,7 @@ func _input(event: InputEvent):
 		if event.physical_keycode == KEY_F11:
 			toggle_fullscreen()
 			return
-		if event.physical_keycode == KEY_ESCAPE and (current_state == GameState.STATS or current_state == GameState.CUSTOMIZATION):
+		if event.physical_keycode == KEY_ESCAPE and (current_state == GameState.STATS or current_state == GameState.CUSTOMIZATION or current_state == GameState.CREDITS):
 			show_main_menu()
 			return
 	if current_state != GameState.PLAYING:
@@ -966,7 +983,7 @@ func update_hud():
 		return
 	var dying := current_state == GameState.GAME_OVER
 	var winning := current_state == GameState.LEVEL_COMPLETE
-	var in_menu := current_state == GameState.MENU or current_state == GameState.STATS or current_state == GameState.CUSTOMIZATION
+	var in_menu := current_state == GameState.MENU or current_state == GameState.STATS or current_state == GameState.CUSTOMIZATION or current_state == GameState.CREDITS
 	hud.visible = not dying and not winning and not in_menu
 	var status := ""
 	match current_state:
@@ -1218,6 +1235,8 @@ func hide_all_menus():
 		stats_root.visible = false
 	if custom_root:
 		custom_root.visible = false
+	if credits_root:
+		credits_root.visible = false
 
 func show_main_menu():
 	current_state = GameState.MENU
@@ -1241,6 +1260,23 @@ func show_customization():
 	hide_all_menus()
 	if custom_root:
 		custom_root.visible = true
+	if hud:
+		hud.visible = false
+	if controls_panel:
+		controls_panel.visible = false
+	if center_msg:
+		center_msg.visible = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func show_credits():
+	current_state = GameState.CREDITS
+	hide_all_menus()
+	if credits_root:
+		credits_root.visible = true
+	_credits_started = false
+	_credits_time = 0.0
+	_credits_speed = 0.0
 	if hud:
 		hud.visible = false
 	if controls_panel:
@@ -1573,6 +1609,10 @@ func build_main_menu():
 	b_cust.pressed.connect(show_customization)
 	vb.add_child(b_cust)
 
+	var b_credits := _style_button("CREDITS")
+	b_credits.pressed.connect(show_credits)
+	vb.add_child(b_credits)
+
 	var b_end := _style_button("END")
 	b_end.pressed.connect(quit_game)
 	vb.add_child(b_end)
@@ -1761,6 +1801,180 @@ func build_customization_screen():
 	var back := _style_button("BACK")
 	back.pressed.connect(show_main_menu)
 	bc.add_child(back)
+
+# ------------------------------------------------------------------ credits
+
+func build_credits_screen():
+	credits_root = Control.new()
+	credits_root.name = "CreditsScreen"
+	credits_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	credits_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	credits_root.visible = false
+	ui_layer.add_child(credits_root)
+
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.015, 0.015, 0.025, 1.0)
+	credits_root.add_child(bg)
+
+	credits_clip = Control.new()
+	credits_clip.name = "Clip"
+	credits_clip.set_anchors_preset(Control.PRESET_FULL_RECT)
+	credits_clip.clip_contents = true
+	credits_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	credits_root.add_child(credits_clip)
+
+	credits_vbox = VBoxContainer.new()
+	credits_vbox.name = "CreditsScroll"
+	credits_vbox.custom_minimum_size = Vector2(900, 0)
+	credits_vbox.size = Vector2(900, 0)
+	credits_vbox.add_theme_constant_override("separation", 6)
+	credits_clip.add_child(credits_vbox)
+
+	_credits_build_content()
+
+	# fixed "return" controls in the top corners (clear of the centred scroll)
+	var back := _style_button("BACK")
+	back.custom_minimum_size = Vector2(150, 46)
+	back.add_theme_font_size_override("font_size", 18)
+	back.pressed.connect(show_main_menu)
+	back.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	back.offset_left = -174.0
+	back.offset_right = -24.0
+	back.offset_top = 20.0
+	back.offset_bottom = 66.0
+	credits_root.add_child(back)
+
+	var hint := _make_label("ESC to return", 14, Color(0.5, 0.52, 0.62))
+	hint.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	hint.position = Vector2(24, 30)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	credits_root.add_child(hint)
+
+func _credit_line(text: String, size: int, color: Color, use_souls: bool, pad_after: float):
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	if use_souls and souls_font:
+		l.add_theme_font_override("font", souls_font)
+	elif pixel_font:
+		l.add_theme_font_override("font", pixel_font)
+	l.add_theme_constant_override("outline_size", maxi(2, int(size / 12.0)))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	credits_vbox.add_child(l)
+	if pad_after > 0.0:
+		var sp := Control.new()
+		sp.custom_minimum_size = Vector2(0, pad_after)
+		credits_vbox.add_child(sp)
+
+func _credit_person(person_name: String, main_role: String, roles: Array):
+	_credit_line(person_name, 46, Color(1.0, 0.58, 0.12), true, 6)
+	_credit_line(main_role, 22, Color(0.88, 0.88, 0.92), false, 18)
+	for r in roles:
+		_credit_line(str(r), 17, Color(0.62, 0.64, 0.72), false, 6)
+	# extra breathing room between people
+	var sp := Control.new()
+	sp.custom_minimum_size = Vector2(0, 34)
+	credits_vbox.add_child(sp)
+
+func _credits_build_content():
+	_credit_line("RAYCOMPANYVILLALON", 40, Color(1.0, 0.55, 0.10), true, 10)
+	_credit_line("PRESENTS", 16, Color(0.76, 0.73, 0.66), false, 34)
+	_credit_line("THE FLOOR IS LAVA", 64, Color(0.95, 0.20, 0.08), true, 14)
+	_credit_line("A 3D platforming survival game", 18, Color(0.80, 0.80, 0.86), false, 56)
+	_credit_line("CREDITS", 30, Color(1.0, 0.85, 0.40), true, 44)
+
+	_credit_line("BLAKE", 46, Color(1.0, 0.58, 0.12), true, 6)
+	_credit_line("Texture & Visual Development", 22, Color(0.88, 0.88, 0.92), false, 18)
+	for r in [
+		"Texture Artist",
+		"Environment Texture Designer",
+		"Material Designer",
+		"Surface Detail Artist",
+		"3D Asset Texturer",
+		"Terrain Texture Artist",
+		"Visual Asset Designer",
+		"Texture Quality Specialist",
+		"Environmental Art Developer",
+		"Visual Design Contributor",
+	]:
+		_credit_line(r, 17, Color(0.62, 0.64, 0.72), false, 6)
+	var sp1 := Control.new()
+	sp1.custom_minimum_size = Vector2(0, 34)
+	credits_vbox.add_child(sp1)
+
+	_credit_line("THARUK", 46, Color(1.0, 0.58, 0.12), true, 6)
+	_credit_line("Secondary Lead Development", 22, Color(0.88, 0.88, 0.92), false, 18)
+	for r in [
+		"Senior Developer",
+		"Gameplay Systems Developer",
+		"Game Mechanics Programmer",
+		"Backend Developer",
+		"Systems Programmer",
+		"Game Feature Developer",
+		"Technical Designer",
+		"Performance Optimization Developer",
+		"Texture Artist",
+		"Development Contributor",
+	]:
+		_credit_line(r, 17, Color(0.62, 0.64, 0.72), false, 6)
+	var sp2 := Control.new()
+	sp2.custom_minimum_size = Vector2(0, 34)
+	credits_vbox.add_child(sp2)
+
+	_credit_line("RAYMOND", 46, Color(1.0, 0.58, 0.12), true, 6)
+	_credit_line("Main Development", 22, Color(0.88, 0.88, 0.92), false, 18)
+	for r in [
+		"Lead Developer",
+		"Head Programmer",
+		"Primary Game Developer",
+		"Software Architect",
+		"Core Systems Developer",
+		"Main Gameplay Programmer",
+		"Game Engine Developer",
+		"Feature Implementation Lead",
+		"Technical Director",
+		"Project Development Lead",
+	]:
+		_credit_line(r, 17, Color(0.62, 0.64, 0.72), false, 6)
+	var sp3 := Control.new()
+	sp3.custom_minimum_size = Vector2(0, 44)
+	credits_vbox.add_child(sp3)
+
+	_credit_line("SPECIAL THANKS", 26, Color(1.0, 0.80, 0.35), true, 30)
+	_credit_line("Everyone who playtested and gave feedback", 16, Color(0.78, 0.78, 0.84), false, 8)
+	_credit_line("The Godot community", 16, Color(0.78, 0.78, 0.84), false, 44)
+
+	_credit_line("BUILT WITH", 26, Color(1.0, 0.80, 0.35), true, 30)
+	_credit_line("Godot Engine 4.7.2", 16, Color(0.78, 0.78, 0.84), false, 8)
+	_credit_line("GDScript", 16, Color(0.78, 0.78, 0.84), false, 8)
+	_credit_line("Silkscreen & Cinzel fonts (SIL OFL 1.1)", 16, Color(0.78, 0.78, 0.84), false, 8)
+	_credit_line("All textures and audio generated procedurally - no copyrighted assets", 16, Color(0.78, 0.78, 0.84), false, 64)
+
+	_credit_line("THANK YOU FOR PLAYING", 34, Color(1.0, 0.55, 0.10), true, 24)
+	_credit_line("THE FLOOR IS LAVA", 52, Color(0.95, 0.20, 0.08), true, 20)
+	_credit_line("RayCompanyVillalon", 18, Color(0.75, 0.75, 0.80), false, 80)
+
+# ~2-minute cinematic scroll: speed is derived from the content height each time.
+func _update_credits(delta: float):
+	if credits_vbox == null or credits_clip == null:
+		return
+	if not _credits_started:
+		_credits_started = true
+		var vw: float = credits_clip.size.x
+		var vh: float = credits_clip.size.y
+		var content: float = credits_vbox.get_combined_minimum_size().y
+		credits_vbox.size = Vector2(900.0, content)
+		var start_y: float = vh + 40.0 - maxf(_credits_at, 0.0)
+		credits_vbox.position = Vector2((vw - 900.0) * 0.5, start_y)
+		_credits_speed = (vh + content + 80.0) / 120.0
+		_credits_time = 0.0
+	_credits_time += delta
+	credits_vbox.position.y -= _credits_speed * delta
+	if credits_vbox.position.y < -(credits_vbox.size.y + 80.0):
+		show_main_menu()
 
 # ------------------------------------------------------------------ builders
 

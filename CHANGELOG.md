@@ -32,8 +32,13 @@ Commit hashes are included in parentheses for traceability.
   title (Cinzel) with a sub-line naming the chamber and its **completion time**; clearing the
   **10th** chamber shows the **end-of-game statistics screen**.
 - **Main menu** — a styled title screen (orange Cinzel title, pixel-font buttons) with
-  **START / STATS / CUSTOMIZATION / END**. `START` begins a new game (resetting run stats),
-  `END` quits.
+  **START / STATS / CUSTOMIZATION / CREDITS / END**. `START` begins a new game (resetting run
+  stats), `END` quits.
+- **Cinematic credits** — a **CREDITS** option that opens a dark, movie-style scrolling
+  credits sequence lasting **~2 minutes** (timing derived from the content height), listing
+  **Blake** (Texture & Visual Development), **Tharuk** (Secondary Lead Development) and
+  **Raymond** (Main Development) with their full role lists, plus opening/closing titles.
+  `ESC` or the corner **BACK** button returns to the menu.
 - **Player customization** — **R / G / B sliders (0–255)** with a **live colour preview**;
   the chosen colour tints the player's ball and is **saved to disk** so it survives level
   changes and restarts.

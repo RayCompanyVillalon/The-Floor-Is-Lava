@@ -179,8 +179,10 @@ height and can be zoomed with the mouse wheel.
 
 ## Meta Systems: Menu, Customization & Stats
 
-- **Main menu** (shown on launch) — **START / STATS / CUSTOMIZATION / END**, styled to match
-  the game (orange Cinzel title, pixel-font buttons).
+- **Main menu** (shown on launch) — **START / STATS / CUSTOMIZATION / CREDITS / END**, styled
+  to match the game (orange Cinzel title, pixel-font buttons).
+- **Credits** — a ~2-minute cinematic scrolling credits sequence (Blake, Tharuk, Raymond and
+  their role lists), with a corner BACK button and `ESC` to return.
 - **Customization** — R/G/B sliders (0–255) with a live preview; the chosen colour tints the
   player's ball and is persisted to `user://floor_is_lava.cfg`. You can also load a **PNG** that
   is wrapped around the ball (saved to `user://ball_texture.png`; CLEAR reverts to the colour).
