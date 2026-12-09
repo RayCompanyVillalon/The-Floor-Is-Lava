@@ -58,6 +58,9 @@ Commit hashes are included in parentheses for traceability.
 - **Chamber 10 spawn** — the player spawned wedged between the ground and the first island's
   dirt block and couldn't move. The spawn now sits on top of the first island; chamber 9's
   spawn was also moved clear of its base tier.
+- **Exit portals no longer clip into the floor** — each portal is now seated on the top surface
+  of the platform directly beneath it (the old flat exit panel used to overlap the platform,
+  which hid the issue). Detection/trigger position is unchanged.
 
 ### Changed
 - **Chambers 9 & 10 retuned and re-themed** — buttons now sit *on top* of the blocks (they

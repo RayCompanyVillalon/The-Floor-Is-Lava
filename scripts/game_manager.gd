@@ -26,6 +26,7 @@ var lava: StaticBody3D = null
 var exit_node: Node3D = null
 var moving_platforms: Array = []
 var buttons: Array = []
+var platform_boxes: Array = []      # {pos, size} of every non-rotated platform (for seating the exit portal)
 var camera: Camera3D = null
 
 # gameplay values
@@ -1712,6 +1713,8 @@ func add_platform(name: String, pos: Vector3, size: Vector3, kind: String = "nor
 	if kind == "ice":
 		b.set_meta("ice", true)
 	add_child(b)
+	if rot == Vector3.ZERO:
+		platform_boxes.append({"pos": pos, "size": size})
 
 func add_bounce_pad(name: String, pos: Vector3, normal: Vector3, size: Vector3):
 	var n := normal.normalized()
@@ -1916,12 +1919,24 @@ func add_exit(name: String, pos: Vector3):
 	var W := 2.2
 	var H := 3.4
 	var T := 0.35
-	var D := 0.55
+	var D := 0.42
+
+	# Seat the portal on the platform directly beneath the exit so the solid frame
+	# doesn't sink into the floor (the old flat panel hid this overlap). Visuals live
+	# under a child node that we raise to the platform's top surface; the trigger Area3D
+	# stays at `pos` so detection is unchanged.
+	var visual := Node3D.new()
+	visual.name = "Visual"
+	var floor_top := _platform_top_under(pos)
+	if floor_top > -1.0e20:
+		visual.position.y = floor_top - pos.y + (H * 0.5 + T) + 0.02
+	a.add_child(visual)
+
 	# obsidian frame
-	_portal_bar(a, Vector3(T, H + 2.0 * T, D), Vector3(-(W * 0.5 + T * 0.5), 0.0, 0.0))
-	_portal_bar(a, Vector3(T, H + 2.0 * T, D), Vector3(W * 0.5 + T * 0.5, 0.0, 0.0))
-	_portal_bar(a, Vector3(W + 2.0 * T, T, D), Vector3(0.0, H * 0.5 + T * 0.5, 0.0))
-	_portal_bar(a, Vector3(W + 2.0 * T, T, D), Vector3(0.0, -(H * 0.5 + T * 0.5), 0.0))
+	_portal_bar(visual, Vector3(T, H + 2.0 * T, D), Vector3(-(W * 0.5 + T * 0.5), 0.0, 0.0))
+	_portal_bar(visual, Vector3(T, H + 2.0 * T, D), Vector3(W * 0.5 + T * 0.5, 0.0, 0.0))
+	_portal_bar(visual, Vector3(W + 2.0 * T, T, D), Vector3(0.0, H * 0.5 + T * 0.5, 0.0))
+	_portal_bar(visual, Vector3(W + 2.0 * T, T, D), Vector3(0.0, -(H * 0.5 + T * 0.5), 0.0))
 
 	# glowing portal interior (red while locked, blue once the buttons are pressed)
 	var im := BoxMesh.new()
@@ -1934,7 +1949,7 @@ func add_exit(name: String, pos: Vector3):
 	var imi := MeshInstance3D.new()
 	imi.mesh = im
 	imi.material_override = exit_portal_mat
-	a.add_child(imi)
+	visual.add_child(imi)
 
 	# swirling particles (colour follows the portal state)
 	var p := CPUParticles3D.new()
@@ -1952,13 +1967,25 @@ func add_exit(name: String, pos: Vector3):
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.emission_box_extents = Vector3(W * 0.42, H * 0.42, 0.12)
 	p.color = Color(1.0, 0.30, 0.18)
-	a.add_child(p)
+	visual.add_child(p)
 	exit_particles = p
 
 	add_child(a)
 	exit_node = a
 	_exit_scroll = 0.0
 	set_exit_open(false)
+
+# highest platform top surface directly under `pos` (used to seat the exit portal)
+func _platform_top_under(pos: Vector3) -> float:
+	var top := -1.0e20
+	for pb in platform_boxes:
+		var p: Vector3 = pb["pos"]
+		var s: Vector3 = pb["size"]
+		if absf(p.x - pos.x) <= s.x * 0.5 and absf(p.z - pos.z) <= s.z * 0.5:
+			var t: float = p.y + s.y * 0.5
+			if t <= pos.y + 0.05:
+				top = maxf(top, t)
+	return top
 
 func _portal_bar(parent: Node3D, size: Vector3, offset: Vector3):
 	var bm := BoxMesh.new()
@@ -2068,6 +2095,7 @@ func clear_level():
 	camera = null
 	moving_platforms = []
 	buttons = []
+	platform_boxes = []
 	cannons = []
 	projectiles = []
 	on_ice = false
