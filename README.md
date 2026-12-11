@@ -1,4 +1,4 @@
-🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=13)**
+🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=14)**
 
 # The Floor Is Lava
 
@@ -7,7 +7,7 @@ vertical test chambers while the lava rises beneath you.
 
 ## Play
 
-**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=13>
+**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=14>
 
 Run it locally:
 
@@ -84,7 +84,7 @@ buttons, deaths) and **freezes the level timer**, the lava and the particles. Fr
 | **Fog** | On / Off |
 | **Colour Grade** | On / Off |
 | **Vignette** | On / Off |
-| **Surface** | **Lava** (default) / **Acid** (green) / **Water** (blue rising waves, no particles) |
+| **Surface** | **Lava** (default) / **Acid** (green) / **Water** (Minecraft-style blocky blue, no particles) |
 
 All settings are saved to `user://floor_is_lava.cfg`.
 

@@ -73,7 +73,7 @@ Commit hashes are included in parentheses for traceability.
 - **Settings screen** — **Black & White** (full-screen grayscale), **Bloom** (Normal / Low / Off),
   and toggles for **Fog**, **Colour Grade** and **Vignette**. Saved to `user://floor_is_lava.cfg`.
 - **Surface setting** — choose the rising hazard's look: **Lava** (default), **Acid** (green, green
-  acid pops) or **Water** (blue rising waves with foam, no particles).
+  acid pops) or **Water** (**Minecraft-style blocky blue**, no particles).
 
 ### Removed
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers

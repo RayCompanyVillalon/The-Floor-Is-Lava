@@ -1,9 +1,9 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Surface for the rising hazard. Three looks share this shader via uniforms:
+// Surface for the rising hazard. Two looks share this shader via uniforms:
 //   wave_mode = 0 : blocky molten cells (lava / acid)
-//   wave_mode = 1 : rolling blue waves with foam (water)
+//   wave_mode = 1 : blocky Minecraft-style water (blue, scrolling)
 // Colours come from col_dark / col_red / col_orange / col_yellow.
 
 uniform vec3 col_dark : source_color = vec3(0.28, 0.04, 0.0);
@@ -15,6 +15,8 @@ uniform float flow_speed = 0.02;
 uniform float ember_rate : hint_range(0.0, 0.2) = 0.035;
 uniform float emission_boost = 0.35;
 uniform float wave_mode : hint_range(0.0, 1.0) = 0.0;
+uniform float water_scale = 5.0;
+uniform float water_speed = 1.0;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 345.45));
@@ -34,21 +36,29 @@ float vnoise(vec2 p) {
 }
 
 void fragment() {
-	vec3 col;
-	vec3 emis;
-	float rough;
-
 	if (wave_mode > 0.5) {
-		// Rolling beach waves: drifting crests with foam lines.
-		float t = TIME * 0.45;
-		float band = sin(UV.y * 26.0 - t * 3.2 + sin(UV.x * 7.0 + t * 0.8) * 0.7);
-		float crest = smoothstep(0.35, 0.95, band);
-		float foam = smoothstep(0.80, 1.0, band);
-		col = mix(col_dark, col_red, crest);
-		col = mix(col, col_orange, smoothstep(0.70, 0.98, band));
-		col = mix(col, col_yellow, foam);
-		emis = col * emission_boost + col_yellow * foam * 0.6;
-		rough = 0.18;
+		// Minecraft-style water: blocky blue pixels with scrolling diagonal streaks.
+		vec2 px = floor(UV * water_scale * 20.0);
+		float t = TIME * water_speed;
+		float d1 = sin((px.x + px.y * 1.4) * 0.5 - t * 3.0);
+		float d2 = sin((px.x * 1.2 - px.y) * 0.4 + t * 2.3);
+		float h = (d1 + d2) * 0.5;
+		float q = floor((h * 0.5 + 0.5) * 4.0) / 3.0;   // 0 / .33 / .67 / 1 (blocky levels)
+
+		vec3 col = mix(col_dark, col_red, clamp(q * 1.7, 0.0, 1.0));
+		col = mix(col, col_orange, clamp((q - 0.5) * 2.0, 0.0, 1.0));
+
+		// a few bright foam pixels that shimmer as the sheet scrolls
+		float sp = hash21(px + floor(t * 6.0));
+		if (sp > 0.985) {
+			col = col_yellow;
+		}
+
+		ALBEDO = col;
+		EMISSION = col_yellow * step(0.985, sp) * 0.3;
+		ROUGHNESS = 0.55;
+		SPECULAR = 0.25;
+		METALLIC = 0.0;
 	} else {
 		// Molten / acid: blocky cells with dark crust and glowing embers.
 		vec2 flow = vec2(TIME * flow_speed, TIME * flow_speed * 0.4);
@@ -58,7 +68,7 @@ void fragment() {
 		float region = vnoise(uv * 0.06);
 		float v = mix(n, region, 0.5);
 
-		col = col_red;
+		vec3 col = col_red;
 		if (v < 0.30) {
 			col = col_dark;
 		} else if (v > 0.88) {
@@ -69,12 +79,10 @@ void fragment() {
 
 		float ember = step(1.0 - ember_rate, n);
 		col = mix(col, col_yellow, ember);
-		emis = col * emission_boost + col_yellow * ember * 1.8;
-		rough = 0.9;
-	}
 
-	ALBEDO = col;
-	EMISSION = emis;
-	ROUGHNESS = rough;
-	METALLIC = 0.0;
+		ALBEDO = col;
+		EMISSION = col * emission_boost + col_yellow * ember * 1.8;
+		ROUGHNESS = 0.9;
+		METALLIC = 0.0;
+	}
 }
