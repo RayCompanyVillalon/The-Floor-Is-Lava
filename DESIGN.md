@@ -189,6 +189,10 @@ height and can be zoomed with the mouse wheel.
 - **Statistics** — a persistent **death counter** on the HUD (reset only on a new game),
   plus **total jumps** and **total shifts (dashes)**. Each chamber's completion **time** is
   recorded individually.
+- **Pause** — `F12` opens a pause menu (chamber/time/buttons/deaths) and freezes the timer, lava
+  and particles; options are Resume / Settings / Main Menu.
+- **Settings** — Black & White, Bloom (Normal/Low/Off), and toggles for Fog, Colour Grade and
+  Vignette; persisted to the save file.
 - **End-of-game screen** — after the final chamber, shows overall deaths/jumps/shifts/total
   time and a per-level breakdown.
 - **Grade / rank** — the end screen shows **S+, A, B, C, D or F**, from total time and deaths

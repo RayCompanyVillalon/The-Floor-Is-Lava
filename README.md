@@ -1,4 +1,4 @@
-🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=9)**
+🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=10)**
 
 # The Floor Is Lava
 
@@ -7,7 +7,7 @@ vertical test chambers while the lava rises beneath you.
 
 ## Play
 
-**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=9>
+**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=10>
 
 Run it locally:
 
@@ -40,9 +40,10 @@ godot --path . --editor   # open in the editor (F5 to run)
 | Move up/down while airborne next to a brown wall | Climb (drains stamina) |
 | `K` | Toggle the on-screen instructions |
 | `F11` | Toggle fullscreen |
+| `F12` | **Pause / resume** (opens the pause menu) |
 | `Y` | Toggle the **debug menu** |
 | `P` | *(while the debug menu is open)* **skip to the next chamber** |
-| `Esc` | Go back from the **Stats** / **Customization** / **Credits** screens |
+| `Esc` | Go back from the **Stats** / **Customization** / **Settings** / **Credits** screens |
 
 The HUD shows the chamber, elapsed time, buttons, **deaths**, remaining stamina and jumps.
 
@@ -55,6 +56,7 @@ Launching the game opens a styled **main menu**:
 | **START** | Begins a **new game** (resets the run's stats) at chamber 1 |
 | **STATS** | Overall **deaths / jumps / shifts / total time** plus a **per-level table** |
 | **CUSTOMIZATION** | **R / G / B sliders (0–255)** + live colour preview, or apply a **PNG texture** wrapped around the ball |
+| **SETTINGS** | Visual options: **black & white**, **bloom** level, and toggles for **fog / colour grade / vignette** |
 | **CREDITS** | A ~2-minute cinematic scrolling credits sequence |
 | **END** | Quits the game |
 
@@ -66,6 +68,24 @@ The **CREDITS** screen scrolls for about **2 minutes** and lists the team:
 - **Blake** — Texture & Visual Development
 - **Tharuk** — Secondary Lead Development
 - **Raymond** — Main Development
+
+## Pause & settings
+
+Press **`F12`** during play to **pause** — the pause menu shows what's going on (chamber, time,
+buttons, deaths) and **freezes the level timer**, the lava and the particles. From there you can
+**RESUME**, open **SETTINGS**, or return to the **MAIN MENU** (`Esc` also resumes).
+
+**SETTINGS** (also on the main menu) controls the look:
+
+| Setting | Options |
+|---------|---------|
+| **Black & White** | On / Off — full-screen grayscale |
+| **Bloom** | Normal / Low / Off |
+| **Fog** | On / Off |
+| **Colour Grade** | On / Off |
+| **Vignette** | On / Off |
+
+All settings are saved to `user://floor_is_lava.cfg`.
 
 ## How to win a chamber
 

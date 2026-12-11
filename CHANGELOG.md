@@ -68,6 +68,10 @@ Commit hashes are included in parentheses for traceability.
   glowing embers, plus **lava-juice pop particles** bubbling off the surface — a warm
   **lava glow light** that rises with the lava, a coloured **portal light**, and a cinematic
   **vignette** post-process (`shaders/vignette.gdshader`).
+- **Pause menu** — press **`F12`** to pause: it shows the chamber/time/buttons/deaths, **freezes
+  the level timer, lava and particles**, and offers **RESUME / SETTINGS / MAIN MENU**.
+- **Settings screen** — **Black & White** (full-screen grayscale), **Bloom** (Normal / Low / Off),
+  and toggles for **Fog**, **Colour Grade** and **Vignette**. Saved to `user://floor_is_lava.cfg`.
 
 ### Removed
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers

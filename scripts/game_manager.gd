@@ -133,6 +133,23 @@ var ball_tex_glow: Color = Color(1.0, 1.0, 1.0)
 var exit_portal_mat: StandardMaterial3D = null
 var exit_particles: CPUParticles3D = null
 var exit_light: OmniLight3D = null
+var game_env: Environment = null
+var post_mat: ShaderMaterial = null
+
+# settings (persisted)
+var set_grayscale: bool = false
+var set_bloom: int = 0            # 0 = normal, 1 = low, 2 = off
+var set_fog: bool = true
+var set_grade: bool = true
+var set_vignette: bool = true
+
+# pause
+var paused: bool = false
+var pause_root: Control = null
+var pause_info: Label = null
+var settings_root: Control = null
+var settings_from_pause: bool = false
+var settings_buttons: Dictionary = {}
 var exit_is_open: bool = false
 var _exit_scroll: float = 0.0
 
@@ -179,6 +196,9 @@ var _shot_portal: bool = false
 var _shot_portal_open: bool = false
 var _shot_png: String = ""
 var _credits_at: float = -1.0
+var _shot_pause: bool = false
+var _cli_gray: bool = false
+var _cli_bloom: int = -1
 
 func _ready():
 	print("=== The Floor Is Lava - v1.0 ===")
@@ -242,6 +262,17 @@ func _ready():
 		elif a == "--shotcredits":
 			_shot_frames = 0
 			_shot_menu = "credits"
+		elif a == "--shotsettings":
+			_shot_frames = 0
+			_shot_menu = "settings"
+		elif a == "--shotpause":
+			_shot_frames = 0
+			_shot_pause = true
+			_cli_mode = true
+		elif a == "--gray":
+			_cli_gray = true
+		elif a.begins_with("--bloom="):
+			_cli_bloom = int(a.substr(8))
 	if args.has("--selftest") or args.has("--endtest") or args.has("--debug-physics"):
 		_cli_mode = true
 	if args.has("--selftest") or args.has("--endtest"):
@@ -250,6 +281,13 @@ func _ready():
 		_no_save = true
 	load_save()
 	setup_ui()
+	_apply_settings()
+	if _cli_gray:
+		set_grayscale = true
+		_apply_settings()
+	if _cli_bloom >= 0:
+		set_bloom = _cli_bloom
+		_apply_settings()
 	current_level = start_level
 	if _cli_mode:
 		# automated test / screenshot modes skip the menu and load a level directly
@@ -270,6 +308,8 @@ func _ready():
 			show_customization()
 		elif _shot_menu == "credits":
 			show_credits()
+		elif _shot_menu == "settings":
+			show_settings(false)
 	if _shot_png != "":
 		var pimg := Image.new()
 		if pimg.load(_shot_png) == OK:
@@ -334,6 +374,7 @@ func setup_environment():
 	env.adjustment_saturation = 1.08
 	we.environment = env
 	add_child(we)
+	game_env = env
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -35, 0)
@@ -361,6 +402,7 @@ func setup_ui():
 		vig_mat.shader = vig_shader
 		vig.material = vig_mat
 		post.add_child(vig)
+		post_mat = vig_mat
 
 	# load the death font + sfx if present (original OFL font & synthesized sound)
 	if ResourceLoader.exists("res://assets/fonts/Cinzel.ttf"):
@@ -494,12 +536,17 @@ func setup_ui():
 	build_stats_screen()
 	build_customization_screen()
 	build_credits_screen()
+	build_settings_screen()
+	build_pause_screen()
 
 # ------------------------------------------------------------------ loop
 
 func _process(delta: float):
 	update_hud()
-	_animate_portal(delta)
+	if paused:
+		_update_pause_info()
+	else:
+		_animate_portal(delta)
 	if current_state == GameState.CREDITS:
 		_update_credits(delta)
 	# optional screenshot mode: run with  -- --shot
@@ -507,6 +554,8 @@ func _process(delta: float):
 		_shot_frames += 1
 		if _dieshot and _shot_frames == 20:
 			kill_player("debug")
+		if _shot_pause and _shot_frames == 20:
+			pause_game()
 		if _shot_portal and _shot_frames == 20 and player and exit_node:
 			set_exit_open(_shot_portal_open)
 			camera_distance = 8.0
@@ -536,6 +585,8 @@ func _process(delta: float):
 				shot_path = "/tmp/menu_shot_%s.png" % _shot_menu
 			elif _shot_end:
 				shot_path = "/tmp/end_shot.png"
+			elif _shot_pause:
+				shot_path = "/tmp/pause_shot.png"
 			img.save_png(shot_path)
 			print("[shot] saved ", shot_path)
 			get_tree().quit()
@@ -570,7 +621,7 @@ func _process(delta: float):
 				advance_level()
 
 func _physics_process(delta: float):
-	if current_state != GameState.PLAYING:
+	if current_state != GameState.PLAYING or paused:
 		return
 	update_game(delta)
 	# optional physics probe: run with  -- --debug-physics
@@ -585,12 +636,24 @@ func _physics_process(delta: float):
 # input: RMB (hold) = orbit camera, wheel = zoom
 func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_F12:
+			toggle_pause()
+			return
 		if event.physical_keycode == KEY_F11:
 			toggle_fullscreen()
 			return
-		if event.physical_keycode == KEY_ESCAPE and (current_state == GameState.STATS or current_state == GameState.CUSTOMIZATION or current_state == GameState.CREDITS):
-			show_main_menu()
-			return
+		if event.physical_keycode == KEY_ESCAPE:
+			if settings_root and settings_root.visible:
+				close_settings()
+				return
+			if paused:
+				resume_game()
+				return
+			if current_state == GameState.STATS or current_state == GameState.CUSTOMIZATION or current_state == GameState.CREDITS:
+				show_main_menu()
+				return
+	if paused:
+		return
 	if current_state != GameState.PLAYING:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
@@ -1022,7 +1085,7 @@ func update_hud():
 		return
 	var dying := current_state == GameState.GAME_OVER
 	var winning := current_state == GameState.LEVEL_COMPLETE
-	var in_menu := current_state == GameState.MENU or current_state == GameState.STATS or current_state == GameState.CUSTOMIZATION or current_state == GameState.CREDITS
+	var in_menu := current_state == GameState.MENU or current_state == GameState.STATS or current_state == GameState.CUSTOMIZATION or current_state == GameState.CREDITS or paused
 	hud.visible = not dying and not winning and not in_menu
 	var status := ""
 	match current_state:
@@ -1180,6 +1243,11 @@ func load_save():
 		var lv = cf.get_value("stats", "levels", [])
 		if lv is Array:
 			stat_levels = lv
+		set_grayscale = bool(cf.get_value("settings", "grayscale", false))
+		set_bloom = int(cf.get_value("settings", "bloom", 0))
+		set_fog = bool(cf.get_value("settings", "fog", true))
+		set_grade = bool(cf.get_value("settings", "grade", true))
+		set_vignette = bool(cf.get_value("settings", "vignette", true))
 	_load_ball_texture()
 
 func _load_ball_texture():
@@ -1204,7 +1272,30 @@ func save_game():
 	cf.set_value("stats", "shifts", stat_shifts)
 	cf.set_value("stats", "total_time", stat_total_time)
 	cf.set_value("stats", "levels", stat_levels)
+	cf.set_value("settings", "grayscale", set_grayscale)
+	cf.set_value("settings", "bloom", set_bloom)
+	cf.set_value("settings", "fog", set_fog)
+	cf.set_value("settings", "grade", set_grade)
+	cf.set_value("settings", "vignette", set_vignette)
 	cf.save(SAVE_PATH)
+
+func _apply_settings():
+	if game_env:
+		if set_bloom == 2:
+			game_env.glow_enabled = false
+		elif set_bloom == 1:
+			game_env.glow_enabled = true
+			game_env.glow_intensity = 0.30
+			game_env.glow_bloom = 0.02
+		else:
+			game_env.glow_enabled = true
+			game_env.glow_intensity = 0.50
+			game_env.glow_bloom = 0.05
+		game_env.fog_enabled = set_fog
+		game_env.adjustment_enabled = set_grade
+	if post_mat:
+		post_mat.set_shader_parameter("grayscale", 1.0 if set_grayscale else 0.0)
+		post_mat.set_shader_parameter("vignette_strength", 0.5 if set_vignette else 0.0)
 
 func apply_ball_color():
 	if player_mesh and player_mesh.material_override is StandardMaterial3D:
@@ -1259,6 +1350,7 @@ func reset_run_stats():
 
 func start_new_game():
 	reset_run_stats()
+	paused = false
 	current_state = GameState.PLAYING
 	hide_all_menus()
 	current_level = 0
@@ -1276,8 +1368,13 @@ func hide_all_menus():
 		custom_root.visible = false
 	if credits_root:
 		credits_root.visible = false
+	if settings_root:
+		settings_root.visible = false
+	if pause_root:
+		pause_root.visible = false
 
 func show_main_menu():
+	paused = false
 	current_state = GameState.MENU
 	hide_all_menus()
 	if menu_root:
@@ -1648,6 +1745,10 @@ func build_main_menu():
 	b_cust.pressed.connect(show_customization)
 	vb.add_child(b_cust)
 
+	var b_settings := _style_button("SETTINGS")
+	b_settings.pressed.connect(func(): show_settings(false))
+	vb.add_child(b_settings)
+
 	var b_credits := _style_button("CREDITS")
 	b_credits.pressed.connect(show_credits)
 	vb.add_child(b_credits)
@@ -2014,6 +2115,234 @@ func _update_credits(delta: float):
 	credits_vbox.position.y -= _credits_speed * delta
 	if credits_vbox.position.y < -(credits_vbox.size.y + 80.0):
 		show_main_menu()
+
+# ------------------------------------------------------------------ settings & pause
+
+func _setting_button(parent: Node, label: String, cb: Callable) -> Button:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	parent.add_child(row)
+	var lab := _make_label(label, 20, Color(0.92, 0.92, 0.96))
+	lab.custom_minimum_size = Vector2(260, 0)
+	row.add_child(lab)
+	var b := _style_button("")
+	b.custom_minimum_size = Vector2(200, 50)
+	b.add_theme_font_size_override("font_size", 18)
+	b.pressed.connect(cb)
+	row.add_child(b)
+	return b
+
+func build_settings_screen():
+	settings_root = Control.new()
+	settings_root.name = "SettingsScreen"
+	settings_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	settings_root.visible = false
+	ui_layer.add_child(settings_root)
+
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.03, 0.03, 0.05, 0.97)
+	settings_root.add_child(bg)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_root.add_child(center)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	center.add_child(vb)
+
+	var title := _make_label("SETTINGS", 56, Color(1.0, 0.5, 0.08), true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(title)
+
+	var sub := _make_label("Visual options", 16, Color(0.75, 0.78, 0.9))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(sub)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 12)
+	vb.add_child(spacer)
+
+	settings_buttons["grayscale"] = _setting_button(vb, "BLACK & WHITE", _toggle_grayscale)
+	settings_buttons["bloom"] = _setting_button(vb, "BLOOM", _toggle_bloom)
+	settings_buttons["fog"] = _setting_button(vb, "FOG", _toggle_fog)
+	settings_buttons["grade"] = _setting_button(vb, "COLOUR GRADE", _toggle_grade)
+	settings_buttons["vignette"] = _setting_button(vb, "VIGNETTE", _toggle_vignette)
+
+	var spacer2 := Control.new()
+	spacer2.custom_minimum_size = Vector2(0, 14)
+	vb.add_child(spacer2)
+
+	var bc := CenterContainer.new()
+	vb.add_child(bc)
+	var back := _style_button("BACK")
+	back.custom_minimum_size = Vector2(220, 50)
+	back.pressed.connect(close_settings)
+	bc.add_child(back)
+
+	_update_settings_labels()
+
+func _update_settings_labels():
+	if settings_buttons.has("grayscale"):
+		settings_buttons["grayscale"].text = "ON" if set_grayscale else "OFF"
+	if settings_buttons.has("bloom"):
+		settings_buttons["bloom"].text = ["NORMAL", "LOW", "OFF"][set_bloom]
+	if settings_buttons.has("fog"):
+		settings_buttons["fog"].text = "ON" if set_fog else "OFF"
+	if settings_buttons.has("grade"):
+		settings_buttons["grade"].text = "ON" if set_grade else "OFF"
+	if settings_buttons.has("vignette"):
+		settings_buttons["vignette"].text = "ON" if set_vignette else "OFF"
+
+func _settings_changed():
+	_update_settings_labels()
+	_apply_settings()
+	save_game()
+
+func _toggle_grayscale():
+	set_grayscale = not set_grayscale
+	_settings_changed()
+
+func _toggle_bloom():
+	set_bloom = (set_bloom + 1) % 3
+	_settings_changed()
+
+func _toggle_fog():
+	set_fog = not set_fog
+	_settings_changed()
+
+func _toggle_grade():
+	set_grade = not set_grade
+	_settings_changed()
+
+func _toggle_vignette():
+	set_vignette = not set_vignette
+	_settings_changed()
+
+func show_settings(from_pause: bool):
+	settings_from_pause = from_pause
+	_update_settings_labels()
+	hide_all_menus()
+	if settings_root:
+		settings_root.visible = true
+	if hud:
+		hud.visible = false
+	if controls_panel:
+		controls_panel.visible = false
+	if center_msg:
+		center_msg.visible = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func close_settings():
+	if settings_root:
+		settings_root.visible = false
+	if settings_from_pause:
+		if pause_root:
+			pause_root.visible = true
+	else:
+		show_main_menu()
+
+func build_pause_screen():
+	pause_root = Control.new()
+	pause_root.name = "PauseScreen"
+	pause_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	pause_root.visible = false
+	ui_layer.add_child(pause_root)
+
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.02, 0.02, 0.04, 0.72)
+	pause_root.add_child(bg)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_root.add_child(center)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	center.add_child(vb)
+
+	var title := _make_label("PAUSED", 64, Color(1.0, 0.5, 0.08), true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(title)
+
+	pause_info = _make_label("", 20, Color(0.90, 0.92, 0.98))
+	pause_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(pause_info)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 8)
+	vb.add_child(spacer)
+
+	var b_resume := _style_button("RESUME")
+	b_resume.pressed.connect(resume_game)
+	vb.add_child(b_resume)
+
+	var b_settings := _style_button("SETTINGS")
+	b_settings.pressed.connect(func(): show_settings(true))
+	vb.add_child(b_settings)
+
+	var b_menu := _style_button("MAIN MENU")
+	b_menu.pressed.connect(_pause_to_menu)
+	vb.add_child(b_menu)
+
+	var hint := _make_label("F12 to resume", 14, Color(0.6, 0.62, 0.7))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(hint)
+
+func toggle_pause():
+	if paused:
+		resume_game()
+	elif current_state == GameState.PLAYING:
+		pause_game()
+
+func pause_game():
+	paused = true
+	if pause_root:
+		pause_root.visible = true
+	_set_particles_paused(true)
+	_update_pause_info()
+	if hud:
+		hud.visible = false
+	if controls_panel:
+		controls_panel.visible = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func resume_game():
+	paused = false
+	if pause_root:
+		pause_root.visible = false
+	if settings_root:
+		settings_root.visible = false
+	_set_particles_paused(false)
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _set_particles_paused(p: bool):
+	var stack: Array = [self]
+	while not stack.is_empty():
+		var n = stack.pop_back()
+		if n is CPUParticles3D:
+			n.speed_scale = 0.0 if p else 1.0
+		for c in n.get_children():
+			stack.append(c)
+
+func _pause_to_menu():
+	resume_game()
+	show_main_menu()
+
+func _update_pause_info():
+	if pause_info == null:
+		return
+	pause_info.text = "Chamber %d/%d  -  %s\nTime %s     Buttons %d/%d     Deaths %d" % [
+		current_level + 1, total_levels, level_name.to_upper(),
+		fmt_time(level_time), buttons_pressed, buttons_needed, stat_deaths]
 
 # ------------------------------------------------------------------ builders
 
@@ -2594,18 +2923,18 @@ func add_lava(start_y: float, speed: float):
 	# little pops of "lava juice" bubbling off the surface
 	var pops := CPUParticles3D.new()
 	pops.name = "LavaPops"
-	pops.amount = 360
-	pops.lifetime = 0.9
+	pops.amount = 130
+	pops.lifetime = 0.85
 	pops.mesh = QuadMesh.new()
 	pops.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	pops.emission_box_extents = Vector3(29.0, 0.15, 29.0)
 	pops.direction = Vector3(0, 1, 0)
 	pops.spread = 30.0
-	pops.initial_velocity_min = 4.0
-	pops.initial_velocity_max = 9.0
+	pops.initial_velocity_min = 3.5
+	pops.initial_velocity_max = 7.5
 	pops.gravity = Vector3(0, -16.0, 0)
-	pops.scale_amount_min = 0.10
-	pops.scale_amount_max = 0.26
+	pops.scale_amount_min = 0.05
+	pops.scale_amount_max = 0.14
 	pops.color = Color(1.0, 1.0, 1.0)
 	var grad := Gradient.new()
 	grad.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
