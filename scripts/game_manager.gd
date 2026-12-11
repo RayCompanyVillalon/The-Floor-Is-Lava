@@ -652,6 +652,9 @@ func _input(event: InputEvent):
 			if current_state == GameState.STATS or current_state == GameState.CUSTOMIZATION or current_state == GameState.CREDITS:
 				show_main_menu()
 				return
+			if current_state == GameState.PLAYING:
+				pause_game()
+				return
 	if paused:
 		return
 	if current_state != GameState.PLAYING:

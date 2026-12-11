@@ -1,4 +1,4 @@
-🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=10)**
+🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=11)**
 
 # The Floor Is Lava
 
@@ -7,7 +7,7 @@ vertical test chambers while the lava rises beneath you.
 
 ## Play
 
-**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=10>
+**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=11>
 
 Run it locally:
 
@@ -43,7 +43,7 @@ godot --path . --editor   # open in the editor (F5 to run)
 | `F12` | **Pause / resume** (opens the pause menu) |
 | `Y` | Toggle the **debug menu** |
 | `P` | *(while the debug menu is open)* **skip to the next chamber** |
-| `Esc` | Go back from the **Stats** / **Customization** / **Settings** / **Credits** screens |
+| `Esc` | **Pause** during play; go back from the **Stats** / **Customization** / **Settings** / **Credits** screens |
 
 The HUD shows the chamber, elapsed time, buttons, **deaths**, remaining stamina and jumps.
 
