@@ -231,6 +231,15 @@ The game uses Godot's 3D physics system with:
 - `BoxShape3D`, `SphereShape3D`, `CylinderShape3D` for collision geometry
 - Custom GDScript for game logic, input handling, level data, and state management
 
+### Lighting & shaders
+
+- **Environment**: filmic tone mapping, **HDR glow/bloom**, subtle depth **fog**, and a gentle
+  colour grade; a directional sun with shadows.
+- **Custom shaders**: `shaders/lava.gdshader` (animated dark crust + glowing veins) and
+  `shaders/vignette.gdshader` (cinematic vignette/grain post-process).
+- **Dynamic lights**: a warm lava glow light that rises with the lava, and a coloured light on
+  each exit portal.
+
 ---
 
 ## 7. Important Information for Development

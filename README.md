@@ -1,4 +1,4 @@
-🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=7)**
+🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=8)**
 
 # The Floor Is Lava
 
@@ -7,7 +7,7 @@ vertical test chambers while the lava rises beneath you.
 
 ## Play
 
-**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=7>
+**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=8>
 
 Run it locally:
 
@@ -124,6 +124,18 @@ platforms. Stamina (150) is spent only while climbing.
 **Lava** starts just below the arena and rises the whole time — and it climbs quickly,
 so keep moving. Speed increases each chamber.
 
+## Lighting & effects
+
+The scene uses a proper lighting pass on top of the flat materials:
+
+- **HDR glow / bloom** — emissive surfaces (lava, portals, buttons, bounce pads, the player ball)
+  bloom softly.
+- **Filmic tone mapping** + a gentle **colour grade** for a warmer, higher-contrast look.
+- **Depth fog** for atmosphere, plus a cinematic **vignette** post-process.
+- **Animated lava shader** (`shaders/lava.gdshader`) — a dark crust with slowly flowing glowing veins.
+- **Dynamic lights** — a warm **lava glow light** rises with the lava and tints the chamber from
+  below, and each **portal** casts its own coloured light (red when locked, blue when open).
+
 ## Project layout
 
 ```
@@ -132,6 +144,8 @@ scenes/main.tscn     Root scene (a Node3D running game_manager.gd)
 scripts/game_manager.gd
                      All game logic: input, player physics, level building,
                      lava, hazards, buttons, exit, camera, HUD
+shaders/lava.gdshader      Animated molten-lava surface shader
+shaders/vignette.gdshader  Cinematic vignette post-process
 run.sh               Convenience launcher
 DESIGN.md            Game design document
 CHANGELOG.md         Full history of changes made to the project

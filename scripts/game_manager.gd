@@ -132,6 +132,7 @@ var ball_tex_glow: Color = Color(1.0, 1.0, 1.0)
 # portal exit (rebuilt each level)
 var exit_portal_mat: StandardMaterial3D = null
 var exit_particles: CPUParticles3D = null
+var exit_light: OmniLight3D = null
 var exit_is_open: bool = false
 var _exit_scroll: float = 0.0
 
@@ -310,18 +311,56 @@ func setup_environment():
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.55, 0.6, 0.7)
 	env.ambient_light_energy = 0.9
+	# tone mapping + HDR glow (bloom) so emissive surfaces light the scene
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.05
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.glow_hdr_threshold = 1.2
+	env.glow_hdr_scale = 1.5
+	env.glow_hdr_luminance_cap = 6.0
+	# subtle depth fog for atmosphere
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.10, 0.11, 0.18)
+	env.fog_light_energy = 0.8
+	env.fog_density = 0.006
+	env.fog_sky_affect = 0.0
+	env.fog_aerial_perspective = 0.0
+	# gentle grade
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.08
 	we.environment = env
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -35, 0)
 	sun.shadow_enabled = true
+	sun.light_energy = 1.1
+	sun.light_color = Color(1.0, 0.97, 0.92)
 	add_child(sun)
 
 func setup_ui():
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	ui_layer = layer
+
+	# full-screen post-process vignette (above the 3D view, below the UI layer)
+	var vig_shader: Shader = load("res://shaders/vignette.gdshader")
+	if vig_shader:
+		var post := CanvasLayer.new()
+		post.layer = 0
+		add_child(post)
+		var vig := ColorRect.new()
+		vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+		vig.color = Color(1, 1, 1, 1)
+		vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var vig_mat := ShaderMaterial.new()
+		vig_mat.shader = vig_shader
+		vig.material = vig_mat
+		post.add_child(vig)
 
 	# load the death font + sfx if present (original OFL font & synthesized sound)
 	if ResourceLoader.exists("res://assets/fonts/Cinzel.ttf"):
@@ -2438,6 +2477,17 @@ func add_exit(name: String, pos: Vector3):
 	visual.add_child(p)
 	exit_particles = p
 
+	# a real light so the portal spills colour onto nearby geometry
+	var light := OmniLight3D.new()
+	light.name = "PortalLight"
+	light.position = Vector3(0.0, 0.0, 0.7)
+	light.omni_range = 9.0
+	light.light_energy = 2.4
+	light.light_color = Color(1.0, 0.25, 0.12)
+	light.shadow_enabled = false
+	visual.add_child(light)
+	exit_light = light
+
 	add_child(a)
 	exit_node = a
 	_exit_scroll = 0.0
@@ -2474,6 +2524,9 @@ func set_exit_open(open: bool):
 	if exit_particles:
 		exit_particles.amount = 70 if open else 34
 		exit_particles.color = Color(0.35, 0.68, 1.0) if open else Color(1.0, 0.30, 0.18)
+	if exit_light:
+		exit_light.light_color = Color(0.25, 0.55, 1.0) if open else Color(1.0, 0.25, 0.12)
+		exit_light.light_energy = 3.0 if open else 2.4
 
 func _animate_portal(delta: float):
 	if exit_portal_mat == null:
@@ -2524,19 +2577,37 @@ func add_lava(start_y: float, speed: float):
 	a.add_child(cs)
 	var bm := BoxMesh.new()
 	bm.size = Vector3(60, 0.4, 60)
-	var lvm := _tex_mat("lava", Vector3(24.0, 6.0, 24.0))
-	lvm.emission_enabled = true
-	lvm.emission = Color(1.0, 0.4, 0.05)
-	lvm.emission_energy_multiplier = 1.2
 	var lvmi := MeshInstance3D.new()
 	lvmi.mesh = bm
-	lvmi.material_override = lvm
+	lvmi.material_override = _make_lava_mat()
 	a.add_child(lvmi)
+	# a warm light that rises with the lava, tinting the chamber from below
+	var glow_light := OmniLight3D.new()
+	glow_light.name = "LavaGlow"
+	glow_light.position = Vector3(0, 1.5, 0)
+	glow_light.omni_range = 24.0
+	glow_light.light_energy = 1.1
+	glow_light.light_color = Color(1.0, 0.35, 0.08)
+	glow_light.shadow_enabled = false
+	a.add_child(glow_light)
 	a.set_meta("is_lava", true)
 	a.set_meta("start_y", start_y)
 	a.set_meta("rise_speed", speed)
 	add_child(a)
 	lava = a
+
+func _make_lava_mat() -> Material:
+	var sh: Shader = load("res://shaders/lava.gdshader")
+	if sh:
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		return m
+	# fallback if the shader is unavailable
+	var f := _tex_mat("lava", Vector3(24.0, 6.0, 24.0))
+	f.emission_enabled = true
+	f.emission = Color(1.0, 0.4, 0.05)
+	f.emission_energy_multiplier = 1.2
+	return f
 
 func add_camera(pos: Vector3, target: Vector3):
 	var c := Camera3D.new()
@@ -2556,6 +2627,7 @@ func clear_level():
 	exit_node = null
 	exit_portal_mat = null
 	exit_particles = null
+	exit_light = null
 	exit_is_open = false
 	camera = null
 	moving_platforms = []
