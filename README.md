@@ -1,4 +1,4 @@
-🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=12)**
+🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=13)**
 
 # The Floor Is Lava
 
@@ -7,7 +7,7 @@ vertical test chambers while the lava rises beneath you.
 
 ## Play
 
-**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=12>
+**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=13>
 
 Run it locally:
 
@@ -34,7 +34,7 @@ godot --path . --editor   # open in the editor (F5 to run)
 |-------|--------|
 | `W A S D` / Arrow keys | Move (relative to the camera) |
 | `Space` | Jump — press again in mid-air to **double jump** |
-| `Shift` | **Dash** — thrust toward wherever the camera is facing |
+| `Shift` | **Dash** — boost in the **direction you're moving** (falls back to camera facing when still) |
 | Hold **right mouse button** + drag | Orbit the camera (left / right / up / down) |
 | **Mouse wheel** | Zoom the camera in / out |
 | Move up/down while airborne next to a brown wall | Climb (drains stamina) |
@@ -84,7 +84,7 @@ buttons, deaths) and **freezes the level timer**, the lava and the particles. Fr
 | **Fog** | On / Off |
 | **Colour Grade** | On / Off |
 | **Vignette** | On / Off |
-| **Acid Mode** | On / Off — turns the lava **green** with matching **green acid pops** |
+| **Surface** | **Lava** (default) / **Acid** (green) / **Water** (blue rising waves, no particles) |
 
 All settings are saved to `user://floor_is_lava.cfg`.
 

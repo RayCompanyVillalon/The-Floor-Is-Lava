@@ -164,7 +164,7 @@ Open grid weave (~20 × 20 floor, ~23 m tall): a checkerboard of platforms formi
 - **Bounce pads** — glowing teal pads, tilted at 90° and placed at intervals, that launch the
   player at 2× power along the pad's facing direction.
 - **Ice floors** — pale blue platforms with almost no friction, so the player slides and keeps momentum.
-- **Dash** — Shift thrusts the player in the direction the camera is facing (never straight down).
+- **Dash** — Shift boosts the player in the direction they are already moving (falls back to the camera facing when standing still).
 
 Double jump (Space in mid-air) and wall climbing are available in every chamber.
 Climbable walls are planted beside platforms (never intersecting them); the grip releases near
@@ -191,8 +191,8 @@ height and can be zoomed with the mouse wheel.
   recorded individually.
 - **Pause** — `F12` opens a pause menu (chamber/time/buttons/deaths) and freezes the timer, lava
   and particles; options are Resume / Settings / Main Menu.
-- **Settings** — Black & White, Bloom (Normal/Low/Off), **Acid Mode** (green lava + acid pops),
-  and toggles for Fog, Colour Grade and Vignette; persisted to the save file.
+- **Settings** — Black & White, Bloom (Normal/Low/Off), **Surface** (Lava / Acid / Water), and
+  toggles for Fog, Colour Grade and Vignette; persisted to the save file.
 - **End-of-game screen** — after the final chamber, shows overall deaths/jumps/shifts/total
   time and a per-level breakdown.
 - **Grade / rank** — the end screen shows **S+, A, B, C, D or F**, from total time and deaths

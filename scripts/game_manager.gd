@@ -142,7 +142,7 @@ var set_bloom: int = 0            # 0 = normal, 1 = low, 2 = off
 var set_fog: bool = true
 var set_grade: bool = true
 var set_vignette: bool = true
-var set_acid: bool = false
+var set_surface: int = 0          # 0 = lava, 1 = acid, 2 = water
 
 # lava refs (rebuilt each level)
 var lava_mat: ShaderMaterial = null
@@ -205,7 +205,7 @@ var _credits_at: float = -1.0
 var _shot_pause: bool = false
 var _cli_gray: bool = false
 var _cli_bloom: int = -1
-var _cli_acid: bool = false
+var _cli_surface: int = -1
 
 func _ready():
 	print("=== The Floor Is Lava - v1.0 ===")
@@ -281,7 +281,9 @@ func _ready():
 		elif a.begins_with("--bloom="):
 			_cli_bloom = int(a.substr(8))
 		elif a == "--acid":
-			_cli_acid = true
+			_cli_surface = 1
+		elif a.begins_with("--surface="):
+			_cli_surface = int(a.substr(10))
 	if args.has("--selftest") or args.has("--endtest") or args.has("--debug-physics"):
 		_cli_mode = true
 	if args.has("--selftest") or args.has("--endtest"):
@@ -297,8 +299,8 @@ func _ready():
 	if _cli_bloom >= 0:
 		set_bloom = _cli_bloom
 		_apply_settings()
-	if _cli_acid:
-		set_acid = true
+	if _cli_surface >= 0:
+		set_surface = _cli_surface
 		_apply_settings()
 	current_level = start_level
 	if _cli_mode:
@@ -842,8 +844,8 @@ func _run_selftest():
 			break
 	if bp:
 		var pn: Vector3 = bp.get_meta("normal", Vector3.UP)
-		player.position = bp.position - pn * 3.0
-		player.velocity = pn * 8.0
+		player.position = bp.position + pn * 3.0
+		player.velocity = -pn * 8.0
 		var peak: float = 0.0
 		for i in range(30):
 			await get_tree().physics_frame
@@ -940,17 +942,17 @@ func update_game(delta: float):
 			lv_jumps += 1
 			stat_jumps += 1
 
-	# ---- camera-relative dash (Shift): thrust towards where the camera is facing
+	# ---- dash (Shift): boost in the direction the player is already moving
 	dash_cooldown = max(0.0, dash_cooldown - delta)
 	if Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0:
-		var fwd := Vector3(
-			-sin(camera_yaw) * cos(camera_pitch),
-			-sin(camera_pitch),
-			-cos(camera_yaw) * cos(camera_pitch))
-		fwd.y = max(fwd.y, 0.0)          # never dash straight into the floor
-		if fwd.length() < 0.05:
-			fwd = Vector3(0, 0, -1)
-		player.velocity = fwd.normalized() * DASH_SPEED
+		var md := Vector3(player.velocity.x, 0.0, player.velocity.z)
+		if md.length() < 0.5:
+			md = Vector3(dir.x, 0.0, dir.z)          # no real momentum -> use input
+		if md.length() < 0.05:
+			md = Vector3(-sin(camera_yaw), 0.0, -cos(camera_yaw))  # standing still -> camera facing
+		md = md.normalized()
+		player.velocity.x = md.x * DASH_SPEED
+		player.velocity.z = md.z * DASH_SPEED
 		dash_cooldown = DASH_COOLDOWN
 		lv_shifts += 1
 		stat_shifts += 1
@@ -971,8 +973,12 @@ func update_game(delta: float):
 		if obj.has_meta("ice") and nrm.y > 0.5:
 			on_ice = true
 		if obj.has_meta("bounce_pad"):
-			var pn: Vector3 = obj.get_meta("normal", Vector3.UP)
-			player.velocity = pn.normalized() * BOUNCE_PAD_SPEED
+			# bounce away from whatever face was hit (top -> up, underside -> down, sides -> out),
+			# so the player never gets wedged under a pad
+			var bn := nrm
+			if bn.length() < 0.1:
+				bn = obj.get_meta("normal", Vector3.UP)
+			player.velocity = bn.normalized() * BOUNCE_PAD_SPEED
 
 	# ---- cannons aim their barrel at the player and fire along it
 	for c in cannons:
@@ -1263,7 +1269,9 @@ func load_save():
 		set_fog = bool(cf.get_value("settings", "fog", true))
 		set_grade = bool(cf.get_value("settings", "grade", true))
 		set_vignette = bool(cf.get_value("settings", "vignette", true))
-		set_acid = bool(cf.get_value("settings", "acid", false))
+		set_surface = int(cf.get_value("settings", "surface", 0))
+		if cf.get_value("settings", "acid", false):
+			set_surface = 1
 	_load_ball_texture()
 
 func _load_ball_texture():
@@ -1293,7 +1301,7 @@ func save_game():
 	cf.set_value("settings", "fog", set_fog)
 	cf.set_value("settings", "grade", set_grade)
 	cf.set_value("settings", "vignette", set_vignette)
-	cf.set_value("settings", "acid", set_acid)
+	cf.set_value("settings", "surface", set_surface)
 	cf.save(SAVE_PATH)
 
 func _apply_settings():
@@ -1316,22 +1324,35 @@ func _apply_settings():
 	_apply_lava_theme()
 
 func _apply_lava_theme():
-	# Lava colour scheme: molten (orange/red) or "acid" (green), plus matching pops + light.
+	# Surface look: 0 = lava (orange), 1 = acid (green), 2 = water (blue waves).
 	if lava_mat:
-		if set_acid:
-			lava_mat.set_shader_parameter("col_dark", Color(0.02, 0.14, 0.02))
-			lava_mat.set_shader_parameter("col_red", Color(0.06, 0.42, 0.07))
-			lava_mat.set_shader_parameter("col_orange", Color(0.28, 0.86, 0.12))
-			lava_mat.set_shader_parameter("col_yellow", Color(0.78, 1.0, 0.35))
-		else:
-			lava_mat.set_shader_parameter("col_dark", Color(0.28, 0.04, 0.0))
-			lava_mat.set_shader_parameter("col_red", Color(0.72, 0.12, 0.02))
-			lava_mat.set_shader_parameter("col_orange", Color(1.0, 0.42, 0.05))
-			lava_mat.set_shader_parameter("col_yellow", Color(1.0, 0.82, 0.26))
+		match set_surface:
+			1:  # acid
+				lava_mat.set_shader_parameter("wave_mode", 0.0)
+				lava_mat.set_shader_parameter("emission_boost", 0.35)
+				lava_mat.set_shader_parameter("col_dark", Color(0.02, 0.14, 0.02))
+				lava_mat.set_shader_parameter("col_red", Color(0.06, 0.42, 0.07))
+				lava_mat.set_shader_parameter("col_orange", Color(0.28, 0.86, 0.12))
+				lava_mat.set_shader_parameter("col_yellow", Color(0.78, 1.0, 0.35))
+			2:  # water
+				lava_mat.set_shader_parameter("wave_mode", 1.0)
+				lava_mat.set_shader_parameter("emission_boost", 0.18)
+				lava_mat.set_shader_parameter("col_dark", Color(0.03, 0.12, 0.35))
+				lava_mat.set_shader_parameter("col_red", Color(0.08, 0.35, 0.72))
+				lava_mat.set_shader_parameter("col_orange", Color(0.25, 0.62, 0.95))
+				lava_mat.set_shader_parameter("col_yellow", Color(0.88, 0.97, 1.0))
+			_:  # lava
+				lava_mat.set_shader_parameter("wave_mode", 0.0)
+				lava_mat.set_shader_parameter("emission_boost", 0.35)
+				lava_mat.set_shader_parameter("col_dark", Color(0.28, 0.04, 0.0))
+				lava_mat.set_shader_parameter("col_red", Color(0.72, 0.12, 0.02))
+				lava_mat.set_shader_parameter("col_orange", Color(1.0, 0.42, 0.05))
+				lava_mat.set_shader_parameter("col_yellow", Color(1.0, 0.82, 0.26))
 	if lava_pops:
+		lava_pops.emitting = (set_surface != 2)   # water has no pop particles
 		var grad := Gradient.new()
 		grad.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
-		if set_acid:
+		if set_surface == 1:
 			grad.colors = PackedColorArray([
 				Color(1.6, 2.4, 0.9, 1.0),
 				Color(0.5, 1.7, 0.35, 0.9),
@@ -1345,7 +1366,13 @@ func _apply_lava_theme():
 			])
 		lava_pops.color_ramp = grad
 	if lava_glow_light:
-		lava_glow_light.light_color = Color(0.30, 1.0, 0.25) if set_acid else Color(1.0, 0.35, 0.08)
+		match set_surface:
+			1:
+				lava_glow_light.light_color = Color(0.30, 1.0, 0.25)
+			2:
+				lava_glow_light.light_color = Color(0.25, 0.60, 1.0)
+			_:
+				lava_glow_light.light_color = Color(1.0, 0.35, 0.08)
 
 func apply_ball_color():
 	if player_mesh and player_mesh.material_override is StandardMaterial3D:
@@ -2221,7 +2248,7 @@ func build_settings_screen():
 	settings_buttons["fog"] = _setting_button(vb, "FOG", _toggle_fog)
 	settings_buttons["grade"] = _setting_button(vb, "COLOUR GRADE", _toggle_grade)
 	settings_buttons["vignette"] = _setting_button(vb, "VIGNETTE", _toggle_vignette)
-	settings_buttons["acid"] = _setting_button(vb, "ACID MODE", _toggle_acid)
+	settings_buttons["surface"] = _setting_button(vb, "SURFACE", _cycle_surface)
 
 	var spacer2 := Control.new()
 	spacer2.custom_minimum_size = Vector2(0, 14)
@@ -2247,8 +2274,8 @@ func _update_settings_labels():
 		settings_buttons["grade"].text = "ON" if set_grade else "OFF"
 	if settings_buttons.has("vignette"):
 		settings_buttons["vignette"].text = "ON" if set_vignette else "OFF"
-	if settings_buttons.has("acid"):
-		settings_buttons["acid"].text = "ON" if set_acid else "OFF"
+	if settings_buttons.has("surface"):
+		settings_buttons["surface"].text = ["LAVA", "ACID", "WATER"][set_surface]
 
 func _settings_changed():
 	_update_settings_labels()
@@ -2275,8 +2302,8 @@ func _toggle_vignette():
 	set_vignette = not set_vignette
 	_settings_changed()
 
-func _toggle_acid():
-	set_acid = not set_acid
+func _cycle_surface():
+	set_surface = (set_surface + 1) % 3
 	_settings_changed()
 
 func show_settings(from_pause: bool):

@@ -72,8 +72,8 @@ Commit hashes are included in parentheses for traceability.
   the level timer, lava and particles**, and offers **RESUME / SETTINGS / MAIN MENU**.
 - **Settings screen** — **Black & White** (full-screen grayscale), **Bloom** (Normal / Low / Off),
   and toggles for **Fog**, **Colour Grade** and **Vignette**. Saved to `user://floor_is_lava.cfg`.
-- **Acid mode** — a Settings toggle that recolours the lava **green** (shader colours + glow
-  light) and turns the lava pops into **green acid pops**.
+- **Surface setting** — choose the rising hazard's look: **Lava** (default), **Acid** (green, green
+  acid pops) or **Water** (blue rising waves with foam, no particles).
 
 ### Removed
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers
@@ -86,6 +86,9 @@ Commit hashes are included in parentheses for traceability.
 - **Exit portals no longer clip into the floor** — each portal is now seated on the top surface
   of the platform directly beneath it (the old flat exit panel used to overlap the platform,
   which hid the issue). Detection/trigger position is unchanged.
+- **Bounce pads no longer trap the player** — they now launch along the **actual contact
+  normal**, so hitting a pad from underneath (or the side) pushes you away instead of wedging
+  you against it.
 
 ### Changed
 - **Chamber order swapped** — chambers **5 ↔ 10** and **4 ↔ 9**. The new order is:
@@ -98,7 +101,8 @@ Commit hashes are included in parentheses for traceability.
 - **Mouse is captured during play** so the cursor can't drift onto another monitor; camera
   orbit still works with right-drag.
 - **Dash speed increased** — `Shift` boost raised from 17 → **24 m/s**. (`DASH_SPEED`)
-- **Dash boost doubled** — `Shift` dash `DASH_SPEED` raised 24 → **48 m/s** (2×).
+- **Dash boost doubled** — `Shift` dash `DASH_SPEED` raised 24 → **48 m/s** (2×). The dash now
+  boosts in the **direction you're moving** (it falls back to the camera facing only when still).
 - **Cannons now aim** — each cannon's barrel rotates to **track the player** and fires along
   the barrel's facing (was static, firing from a fixed pose).
 
