@@ -72,6 +72,8 @@ Commit hashes are included in parentheses for traceability.
   the level timer, lava and particles**, and offers **RESUME / SETTINGS / MAIN MENU**.
 - **Settings screen** — **Black & White** (full-screen grayscale), **Bloom** (Normal / Low / Off),
   and toggles for **Fog**, **Colour Grade** and **Vignette**. Saved to `user://floor_is_lava.cfg`.
+- **Acid mode** — a Settings toggle that recolours the lava **green** (shader colours + glow
+  light) and turns the lava pops into **green acid pops**.
 
 ### Removed
 - The **grappling hook** (experimental, hold-left-mouse tether) — cut before release; chambers
@@ -96,6 +98,7 @@ Commit hashes are included in parentheses for traceability.
 - **Mouse is captured during play** so the cursor can't drift onto another monitor; camera
   orbit still works with right-drag.
 - **Dash speed increased** — `Shift` boost raised from 17 → **24 m/s**. (`DASH_SPEED`)
+- **Dash boost doubled** — `Shift` dash `DASH_SPEED` raised 24 → **48 m/s** (2×).
 - **Cannons now aim** — each cannon's barrel rotates to **track the player** and fires along
   the barrel's facing (was static, firing from a fixed pose).
 

@@ -191,8 +191,8 @@ height and can be zoomed with the mouse wheel.
   recorded individually.
 - **Pause** — `F12` opens a pause menu (chamber/time/buttons/deaths) and freezes the timer, lava
   and particles; options are Resume / Settings / Main Menu.
-- **Settings** — Black & White, Bloom (Normal/Low/Off), and toggles for Fog, Colour Grade and
-  Vignette; persisted to the save file.
+- **Settings** — Black & White, Bloom (Normal/Low/Off), **Acid Mode** (green lava + acid pops),
+  and toggles for Fog, Colour Grade and Vignette; persisted to the save file.
 - **End-of-game screen** — after the final chamber, shows overall deaths/jumps/shifts/total
   time and a per-level breakdown.
 - **Grade / rank** — the end screen shows **S+, A, B, C, D or F**, from total time and deaths

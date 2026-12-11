@@ -62,7 +62,7 @@ const AIR_FRICTION: float = 1.5
 const ICE_ACCEL: float = 8.0         # very little grip on ice
 const ICE_FRICTION: float = 1.2      # almost no friction on ice
 const BOUNCE_PAD_SPEED: float = 18.0  # launch speed off a bounce pad (2x the old bounce)
-const DASH_SPEED: float = 24.0       # Shift dash burst speed (camera-relative)
+const DASH_SPEED: float = 48.0       # Shift dash burst speed (camera-relative) - 2x boost
 const DASH_COOLDOWN: float = 0.7
 const GRAVITY: float = 18.0
 const JUMP_VELOCITY: float = 11.0         # first jump: higher, snappier arc
@@ -142,6 +142,12 @@ var set_bloom: int = 0            # 0 = normal, 1 = low, 2 = off
 var set_fog: bool = true
 var set_grade: bool = true
 var set_vignette: bool = true
+var set_acid: bool = false
+
+# lava refs (rebuilt each level)
+var lava_mat: ShaderMaterial = null
+var lava_pops: CPUParticles3D = null
+var lava_glow_light: OmniLight3D = null
 
 # pause
 var paused: bool = false
@@ -199,6 +205,7 @@ var _credits_at: float = -1.0
 var _shot_pause: bool = false
 var _cli_gray: bool = false
 var _cli_bloom: int = -1
+var _cli_acid: bool = false
 
 func _ready():
 	print("=== The Floor Is Lava - v1.0 ===")
@@ -273,6 +280,8 @@ func _ready():
 			_cli_gray = true
 		elif a.begins_with("--bloom="):
 			_cli_bloom = int(a.substr(8))
+		elif a == "--acid":
+			_cli_acid = true
 	if args.has("--selftest") or args.has("--endtest") or args.has("--debug-physics"):
 		_cli_mode = true
 	if args.has("--selftest") or args.has("--endtest"):
@@ -287,6 +296,9 @@ func _ready():
 		_apply_settings()
 	if _cli_bloom >= 0:
 		set_bloom = _cli_bloom
+		_apply_settings()
+	if _cli_acid:
+		set_acid = true
 		_apply_settings()
 	current_level = start_level
 	if _cli_mode:
@@ -1251,6 +1263,7 @@ func load_save():
 		set_fog = bool(cf.get_value("settings", "fog", true))
 		set_grade = bool(cf.get_value("settings", "grade", true))
 		set_vignette = bool(cf.get_value("settings", "vignette", true))
+		set_acid = bool(cf.get_value("settings", "acid", false))
 	_load_ball_texture()
 
 func _load_ball_texture():
@@ -1280,6 +1293,7 @@ func save_game():
 	cf.set_value("settings", "fog", set_fog)
 	cf.set_value("settings", "grade", set_grade)
 	cf.set_value("settings", "vignette", set_vignette)
+	cf.set_value("settings", "acid", set_acid)
 	cf.save(SAVE_PATH)
 
 func _apply_settings():
@@ -1299,6 +1313,39 @@ func _apply_settings():
 	if post_mat:
 		post_mat.set_shader_parameter("grayscale", 1.0 if set_grayscale else 0.0)
 		post_mat.set_shader_parameter("vignette_strength", 0.5 if set_vignette else 0.0)
+	_apply_lava_theme()
+
+func _apply_lava_theme():
+	# Lava colour scheme: molten (orange/red) or "acid" (green), plus matching pops + light.
+	if lava_mat:
+		if set_acid:
+			lava_mat.set_shader_parameter("col_dark", Color(0.02, 0.14, 0.02))
+			lava_mat.set_shader_parameter("col_red", Color(0.06, 0.42, 0.07))
+			lava_mat.set_shader_parameter("col_orange", Color(0.28, 0.86, 0.12))
+			lava_mat.set_shader_parameter("col_yellow", Color(0.78, 1.0, 0.35))
+		else:
+			lava_mat.set_shader_parameter("col_dark", Color(0.28, 0.04, 0.0))
+			lava_mat.set_shader_parameter("col_red", Color(0.72, 0.12, 0.02))
+			lava_mat.set_shader_parameter("col_orange", Color(1.0, 0.42, 0.05))
+			lava_mat.set_shader_parameter("col_yellow", Color(1.0, 0.82, 0.26))
+	if lava_pops:
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+		if set_acid:
+			grad.colors = PackedColorArray([
+				Color(1.6, 2.4, 0.9, 1.0),
+				Color(0.5, 1.7, 0.35, 0.9),
+				Color(0.05, 0.4, 0.05, 0.0),
+			])
+		else:
+			grad.colors = PackedColorArray([
+				Color(2.4, 1.5, 0.55, 1.0),
+				Color(1.7, 0.5, 0.10, 0.9),
+				Color(0.5, 0.06, 0.0, 0.0),
+			])
+		lava_pops.color_ramp = grad
+	if lava_glow_light:
+		lava_glow_light.light_color = Color(0.30, 1.0, 0.25) if set_acid else Color(1.0, 0.35, 0.08)
 
 func apply_ball_color():
 	if player_mesh and player_mesh.material_override is StandardMaterial3D:
@@ -2174,6 +2221,7 @@ func build_settings_screen():
 	settings_buttons["fog"] = _setting_button(vb, "FOG", _toggle_fog)
 	settings_buttons["grade"] = _setting_button(vb, "COLOUR GRADE", _toggle_grade)
 	settings_buttons["vignette"] = _setting_button(vb, "VIGNETTE", _toggle_vignette)
+	settings_buttons["acid"] = _setting_button(vb, "ACID MODE", _toggle_acid)
 
 	var spacer2 := Control.new()
 	spacer2.custom_minimum_size = Vector2(0, 14)
@@ -2199,6 +2247,8 @@ func _update_settings_labels():
 		settings_buttons["grade"].text = "ON" if set_grade else "OFF"
 	if settings_buttons.has("vignette"):
 		settings_buttons["vignette"].text = "ON" if set_vignette else "OFF"
+	if settings_buttons.has("acid"):
+		settings_buttons["acid"].text = "ON" if set_acid else "OFF"
 
 func _settings_changed():
 	_update_settings_labels()
@@ -2223,6 +2273,10 @@ func _toggle_grade():
 
 func _toggle_vignette():
 	set_vignette = not set_vignette
+	_settings_changed()
+
+func _toggle_acid():
+	set_acid = not set_acid
 	_settings_changed()
 
 func show_settings(from_pause: bool):
@@ -2922,6 +2976,7 @@ func add_lava(start_y: float, speed: float):
 	glow_light.light_color = Color(1.0, 0.35, 0.08)
 	glow_light.shadow_enabled = false
 	a.add_child(glow_light)
+	lava_glow_light = glow_light
 
 	# little pops of "lava juice" bubbling off the surface
 	var pops := CPUParticles3D.new()
@@ -2950,19 +3005,23 @@ func add_lava(start_y: float, speed: float):
 	pops.material_override = _make_lava_particle_mat()
 	pops.position = Vector3(0, 0.25, 0)
 	a.add_child(pops)
+	lava_pops = pops
 
 	a.set_meta("is_lava", true)
 	a.set_meta("start_y", start_y)
 	a.set_meta("rise_speed", speed)
 	add_child(a)
 	lava = a
+	_apply_lava_theme()
 
 func _make_lava_mat() -> Material:
 	var sh: Shader = load("res://shaders/lava.gdshader")
 	if sh:
 		var m := ShaderMaterial.new()
 		m.shader = sh
+		lava_mat = m
 		return m
+	lava_mat = null
 	# fallback if the shader is unavailable
 	var f := _tex_mat("lava", Vector3(24.0, 6.0, 24.0))
 	f.emission_enabled = true
@@ -2998,6 +3057,9 @@ func clear_level():
 	exit_portal_mat = null
 	exit_particles = null
 	exit_light = null
+	lava_mat = null
+	lava_pops = null
+	lava_glow_light = null
 	exit_is_open = false
 	camera = null
 	moving_platforms = []
