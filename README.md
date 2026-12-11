@@ -1,4 +1,4 @@
-🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=8)**
+🎮 **[▶ Play The Floor Is Lava in your browser](https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=9)**
 
 # The Floor Is Lava
 
@@ -7,7 +7,7 @@ vertical test chambers while the lava rises beneath you.
 
 ## Play
 
-**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=8>
+**Play online (no install):** <https://raycompanyvillalon.github.io/The-Floor-Is-Lava/?v=9>
 
 Run it locally:
 
@@ -132,7 +132,9 @@ The scene uses a proper lighting pass on top of the flat materials:
   bloom softly.
 - **Filmic tone mapping** + a gentle **colour grade** for a warmer, higher-contrast look.
 - **Depth fog** for atmosphere, plus a cinematic **vignette** post-process.
-- **Animated lava shader** (`shaders/lava.gdshader`) — a dark crust with slowly flowing glowing veins.
+- **Animated lava shader** (`shaders/lava.gdshader`) — bright blocky molten cells with dark
+  crust patches and small glowing embers, plus **lava-juice pop particles** bubbling off the
+  surface.
 - **Dynamic lights** — a warm **lava glow light** rises with the lava and tints the chamber from
   below, and each **portal** casts its own coloured light (red when locked, blue when open).
 

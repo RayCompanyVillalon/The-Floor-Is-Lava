@@ -2586,10 +2586,39 @@ func add_lava(start_y: float, speed: float):
 	glow_light.name = "LavaGlow"
 	glow_light.position = Vector3(0, 1.5, 0)
 	glow_light.omni_range = 24.0
-	glow_light.light_energy = 1.1
+	glow_light.light_energy = 0.9
 	glow_light.light_color = Color(1.0, 0.35, 0.08)
 	glow_light.shadow_enabled = false
 	a.add_child(glow_light)
+
+	# little pops of "lava juice" bubbling off the surface
+	var pops := CPUParticles3D.new()
+	pops.name = "LavaPops"
+	pops.amount = 360
+	pops.lifetime = 0.9
+	pops.mesh = QuadMesh.new()
+	pops.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	pops.emission_box_extents = Vector3(29.0, 0.15, 29.0)
+	pops.direction = Vector3(0, 1, 0)
+	pops.spread = 30.0
+	pops.initial_velocity_min = 4.0
+	pops.initial_velocity_max = 9.0
+	pops.gravity = Vector3(0, -16.0, 0)
+	pops.scale_amount_min = 0.10
+	pops.scale_amount_max = 0.26
+	pops.color = Color(1.0, 1.0, 1.0)
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+	grad.colors = PackedColorArray([
+		Color(2.4, 1.5, 0.55, 1.0),
+		Color(1.7, 0.5, 0.10, 0.9),
+		Color(0.5, 0.06, 0.0, 0.0),
+	])
+	pops.color_ramp = grad
+	pops.material_override = _make_lava_particle_mat()
+	pops.position = Vector3(0, 0.25, 0)
+	a.add_child(pops)
+
 	a.set_meta("is_lava", true)
 	a.set_meta("start_y", start_y)
 	a.set_meta("rise_speed", speed)
@@ -2608,6 +2637,15 @@ func _make_lava_mat() -> Material:
 	f.emission = Color(1.0, 0.4, 0.05)
 	f.emission_energy_multiplier = 1.2
 	return f
+
+func _make_lava_particle_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
 
 func add_camera(pos: Vector3, target: Vector3):
 	var c := Camera3D.new()

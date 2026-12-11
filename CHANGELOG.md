@@ -64,7 +64,8 @@ Commit hashes are included in parentheses for traceability.
   Detection/transition behaviour is unchanged.
 - **Lighting & shaders** — the environment now uses **filmic tone mapping**, **HDR glow/bloom**,
   subtle **depth fog** and a gentle colour grade. Added a custom animated **lava shader**
-  (`shaders/lava.gdshader`) — a dark crust with slowly flowing glowing veins — a warm
+  (`shaders/lava.gdshader`) — bright blocky molten cells with dark crust patches and small
+  glowing embers, plus **lava-juice pop particles** bubbling off the surface — a warm
   **lava glow light** that rises with the lava, a coloured **portal light**, and a cinematic
   **vignette** post-process (`shaders/vignette.gdshader`).
 

@@ -235,8 +235,8 @@ The game uses Godot's 3D physics system with:
 
 - **Environment**: filmic tone mapping, **HDR glow/bloom**, subtle depth **fog**, and a gentle
   colour grade; a directional sun with shadows.
-- **Custom shaders**: `shaders/lava.gdshader` (animated dark crust + glowing veins) and
-  `shaders/vignette.gdshader` (cinematic vignette/grain post-process).
+- **Custom shaders**: `shaders/lava.gdshader` (blocky molten cells with glowing embers and
+  lava-juice pop particles) and `shaders/vignette.gdshader` (cinematic vignette/grain).
 - **Dynamic lights**: a warm lava glow light that rises with the lava, and a coloured light on
   each exit portal.
 
